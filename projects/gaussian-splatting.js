@@ -38,25 +38,27 @@ const pairImageA = document.getElementById("gs-pair-image-a");
 const pairImageB = document.getElementById("gs-pair-image-b");
 const pairStage = document.getElementById("gs-pair-stage");
 const pairRange = document.getElementById("gs-pair-range");
-const syncAppearancePair = () => {
-  const asset = (model) => `../assets/projects/gaussian-splatting/APPEARANCE-${pairModels[model]}-${activeAppearanceMode.toUpperCase()}.jpg`;
-  pairImageA.src = asset(pairA.value);
-  pairImageB.src = asset(pairB.value);
-  document.getElementById("gs-pair-label-a").textContent = pairA.selectedOptions[0].textContent;
-  document.getElementById("gs-pair-label-b").textContent = pairB.selectedOptions[0].textContent;
-  pairImageA.alt = pairA.selectedOptions[0].textContent;
-  pairImageB.alt = pairB.selectedOptions[0].textContent;
-};
-pairA.addEventListener("change", syncAppearancePair);
-pairB.addEventListener("change", syncAppearancePair);
-pairRange.addEventListener("input", () => pairStage.style.setProperty("--split", `${pairRange.value}%`));
-document.querySelectorAll("[data-appearance-mode]").forEach((button) => {
-  button.addEventListener("click", () => {
-    activeAppearanceMode = button.dataset.appearanceMode;
-    syncAppearancePair();
+if (pairA && pairB && pairImageA && pairImageB && pairStage && pairRange) {
+  const syncAppearancePair = () => {
+    const asset = (model) => `../assets/projects/3dgs-studio/APPEARANCE-${pairModels[model]}-${activeAppearanceMode.toUpperCase()}.jpg`;
+    pairImageA.src = asset(pairA.value);
+    pairImageB.src = asset(pairB.value);
+    document.getElementById("gs-pair-label-a").textContent = pairA.selectedOptions[0].textContent;
+    document.getElementById("gs-pair-label-b").textContent = pairB.selectedOptions[0].textContent;
+    pairImageA.alt = pairA.selectedOptions[0].textContent;
+    pairImageB.alt = pairB.selectedOptions[0].textContent;
+  };
+  pairA.addEventListener("change", syncAppearancePair);
+  pairB.addEventListener("change", syncAppearancePair);
+  pairRange.addEventListener("input", () => pairStage.style.setProperty("--split", `${pairRange.value}%`));
+  document.querySelectorAll("[data-appearance-mode]").forEach((button) => {
+    button.addEventListener("click", () => {
+      activeAppearanceMode = button.dataset.appearanceMode;
+      syncAppearancePair();
+    });
   });
-});
-document.getElementById("gs-language").addEventListener("click", () => {
-  pairRange.setAttribute("aria-label", pairRange.dataset[document.documentElement.lang === "fr" ? "ariaFr" : "ariaEn"]);
-});
-syncAppearancePair();
+  languageButton?.addEventListener("click", () => {
+    pairRange.setAttribute("aria-label", pairRange.dataset[document.documentElement.lang === "fr" ? "ariaFr" : "ariaEn"]);
+  });
+  syncAppearancePair();
+}

@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <meta name="description" content="Framework 3D Gaussian Splatting : streaming à VRAM maîtrisée, comparaison des apparences SH, SG et Voronoi, entraînement et export vidéo." />
   <meta name="theme-color" content="#0a0c12" />
-  <title>Reconstruction 3DGS — Mathis Boston</title>
+  <title>3DGS Studio — Mathis Boston</title>
   <script>try { const t = localStorage.getItem('theme'); if (t) document.documentElement.setAttribute('data-theme', t); } catch {}</script>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
@@ -29,16 +29,31 @@
 
     <section class="gs-hero">
       <div class="gs-hero-copy">
-        <p class="gs-eyebrow mono" data-fr="R&D · VISION PAR ORDINATEUR · 3D" data-en="R&D · COMPUTER VISION · 3D">R&D · VISION PAR ORDINATEUR · 3D</p>
+        <p class="gs-eyebrow mono" data-fr="3DGS STUDIO · R&D · VISION PAR ORDINATEUR" data-en="3DGS STUDIO · R&D · COMPUTER VISION">3DGS STUDIO · R&D · VISION PAR ORDINATEUR</p>
         <h1 data-fr="Du calcul à l’exploration interactive." data-en="From reconstruction to interactive exploration.">Du calcul à l’exploration interactive.</h1>
-        <p class="gs-intro" data-fr="J’ai conçu, développé et assuré le support d’outils de reconstruction 3D Gaussian Splatting. Cette page montre le lien entre entraînement, inspection des résultats et export." data-en="I designed, built and supported 3D Gaussian Splatting reconstruction tools. This page shows the path from training to result inspection and export.">J’ai conçu, développé et assuré le support d’outils de reconstruction 3D Gaussian Splatting. Cette page montre le lien entre entraînement, inspection des résultats et export.</p>
+        <p class="gs-intro" data-fr="Structuration d’un framework Python modulaire intégrant en continu l’état de l’art 3DGS, puis conception de 3DGS Studio : un logiciel packagé avec une interface graphique sans installation pour une prise en main opérationnelle immédiate (entraînement, inspection et export)." data-en="Structured a modular Python framework continuously integrating state-of-the-art 3DGS methods, and built 3DGS Studio: a zero-install GUI application for immediate operational use across training, inspection, and export.">Structuration d’un framework Python modulaire intégrant en continu l’état de l’art 3DGS, puis conception de 3DGS Studio : un logiciel packagé avec une interface graphique sans installation pour une prise en main opérationnelle immédiate (entraînement, inspection et export).</p>
         <div class="gs-byline mono">MATHIS BOSTON <span>·</span> <span data-fr="INGÉNIEUR R&D" data-en="R&D ENGINEER">INGÉNIEUR R&D</span></div>
       </div>
       <figure class="gs-hero-visual">
-        <img src="../assets/projects/gaussian-splatting/CAP-01.png" alt="Vue interactive d’une reconstruction 3D d’une salle patrimoniale" fetchpriority="high" />
+        <img src="../assets/projects/3dgs-studio/CAP-01.png" alt="Vue interactive d’une reconstruction 3D d’une salle patrimoniale" fetchpriority="high" />
         <figcaption class="mono" data-fr="Vue du viewer · scène patrimoniale publique" data-en="Viewer · public heritage scene">Vue du viewer · scène patrimoniale publique</figcaption>
       </figure>
     </section>
+
+    <aside class="gs-tldr-strip" aria-label="En bref">
+      <div class="gs-tldr-item">
+        <span class="gs-tldr-label" data-fr="OBJECTIF" data-en="GOAL">OBJECTIF</span>
+        <p class="gs-tldr-value" data-fr="Rendre la reconstruction 3DGS exploitable sans setup technique." data-en="Make 3DGS reconstruction usable with zero technical setup.">Rendre la reconstruction 3DGS exploitable sans setup technique.</p>
+      </div>
+      <div class="gs-tldr-item">
+        <span class="gs-tldr-label" data-fr="RÉALISATION" data-en="BUILT">RÉALISATION</span>
+        <p class="gs-tldr-value" data-fr="Framework Python modulaire + logiciel GUI sans installation." data-en="Modular Python framework + zero-install GUI app.">Framework Python modulaire + logiciel GUI sans installation.</p>
+      </div>
+      <div class="gs-tldr-item">
+        <span class="gs-tldr-label" data-fr="STACK" data-en="STACK">STACK</span>
+        <p class="gs-tldr-value">Python · PyTorch · CUDA · SH / SG / Voronoi · Streaming VRAM</p>
+      </div>
+    </aside>
 
     <section class="gs-section" aria-labelledby="gs-work-title">
       <div class="gs-section-heading">
@@ -53,8 +68,8 @@
             <h3 data-fr="Observer en direct" data-en="Live training preview">Observer en direct</h3>
             <p data-fr="Suivre la reconstruction, puis mettre l’entraînement en pause et le reprendre." data-en="Watch the reconstruction evolve, then pause and resume training.">Suivre la reconstruction, puis mettre l’entraînement en pause et le reprendre.</p>
           </div>
-          <video controls playsinline preload="metadata" poster="../assets/projects/gaussian-splatting/CAP-01.png" aria-label="Live preview pendant un entraînement, avec pause et reprise">
-            <source src="../assets/projects/gaussian-splatting/CAP-02.mp4" type="video/mp4" />
+          <video controls playsinline preload="metadata" poster="../assets/projects/3dgs-studio/CAP-01.png" aria-label="Live preview pendant un entraînement, avec pause et reprise">
+            <source src="../assets/projects/3dgs-studio/CAP-02.mp4" type="video/mp4" />
           </video>
           <p class="gs-media-note mono" data-fr="Enregistrement réel · 22 s" data-en="Real capture · 22 s">Enregistrement réel · 22 s</p>
         </article>
@@ -65,8 +80,8 @@
             <h3 data-fr="Comparer au même point de vue" data-en="Compare from the same viewpoint">Comparer au même point de vue</h3>
             <p data-fr="Deux reconstructions de la même scène, avec un séparateur déplaçable." data-en="Two reconstructions of the same scene, with a movable divider.">Deux reconstructions de la même scène, avec un séparateur déplaçable.</p>
           </div>
-          <video controls playsinline preload="metadata" poster="../assets/projects/gaussian-splatting/CAP-04.png" aria-label="Comparaison de deux reconstructions avec déplacement du séparateur">
-            <source src="../assets/projects/gaussian-splatting/CAP-04.mp4" type="video/mp4" />
+          <video controls playsinline preload="metadata" poster="../assets/projects/3dgs-studio/CAP-04.png" aria-label="Comparaison de deux reconstructions avec déplacement du séparateur">
+            <source src="../assets/projects/3dgs-studio/CAP-04.mp4" type="video/mp4" />
           </video>
           <p class="gs-media-note mono" data-fr="Le clip illustre le viewer, pas un benchmark des méthodes." data-en="This clip demonstrates the viewer, not a benchmark of the methods.">Le clip illustre le viewer, pas un benchmark des méthodes.</p>
           <a class="gs-feature-link mono" href="#gs-appearance-title" data-fr="SH · SG · Voronoi : les modèles d’apparence ↓" data-en="SH · SG · Voronoi: appearance models ↓">SH · SG · Voronoi : les modèles d’apparence ↓</a>
@@ -78,13 +93,13 @@
             <h3 data-fr="Capturer une exploration" data-en="Record an exploration">Capturer une exploration</h3>
             <p data-fr="Déclencher une capture et un enregistrement depuis le viewer." data-en="Capture a still and record a video from the viewer.">Déclencher une capture et un enregistrement depuis le viewer.</p>
           </div>
-          <video controls playsinline preload="metadata" poster="../assets/projects/gaussian-splatting/CAP-01.png" aria-label="Utilisation des commandes de capture et d’enregistrement vidéo">
-            <source src="../assets/projects/gaussian-splatting/CAP-05.mp4" type="video/mp4" />
+          <video controls playsinline preload="metadata" poster="../assets/projects/3dgs-studio/CAP-01.png" aria-label="Utilisation des commandes de capture et d’enregistrement vidéo">
+            <source src="../assets/projects/3dgs-studio/CAP-05.mp4" type="video/mp4" />
           </video>
           <div class="gs-output">
             <span class="gs-output-label mono" data-fr="FICHIER VIDÉO PRODUIT PAR LE VIEWER" data-en="VIDEO FILE EXPORTED BY THE VIEWER">FICHIER VIDÉO PRODUIT PAR LE VIEWER</span>
             <video controls playsinline preload="metadata" aria-label="Résultat vidéo enregistré depuis le viewer">
-              <source src="../assets/projects/gaussian-splatting/EXPLORATION.mp4" type="video/mp4" />
+              <source src="../assets/projects/3dgs-studio/EXPLORATION.mp4" type="video/mp4" />
             </video>
           </div>
         </article>
@@ -107,8 +122,8 @@
               <li data-fr="Caches RAM et GPU bornés" data-en="Bounded RAM and GPU caches">Caches RAM et GPU bornés</li>
             </ul>
           </div>
-          <video controls playsinline preload="metadata" width="1600" height="1000" poster="../assets/projects/gaussian-splatting/PLY-SEQUENCE.jpg" aria-label="Capture du viewer : navigation par index, clics suivant et précédent, lecture, pause et réglage de la cadence">
-            <source src="../assets/projects/gaussian-splatting/PLY-SEQUENCE.mp4" type="video/mp4" />
+          <video controls playsinline preload="metadata" width="1600" height="1000" poster="../assets/projects/3dgs-studio/PLY-SEQUENCE.jpg" aria-label="Capture du viewer : navigation par index, clics suivant et précédent, lecture, pause et réglage de la cadence">
+            <source src="../assets/projects/3dgs-studio/PLY-SEQUENCE.mp4" type="video/mp4" />
           </video>
           <p class="gs-media-note mono" data-fr="Capture réelle du viewer · clics mis en évidence · 32 s · scène distincte des captures patrimoniales" data-en="Real viewer capture · highlighted clicks · 32 s · separate scene from the heritage captures">Capture réelle du viewer · clics mis en évidence · 32 s · scène distincte des captures patrimoniales</p>
         </article>
@@ -130,8 +145,8 @@
       <div class="gs-appearance-grid">
         <article class="gs-card gs-appearance-card">
           <span class="gs-appearance-mark mono">SH</span>
-          <a class="gs-appearance-image" href="../assets/projects/gaussian-splatting/APPEARANCE-SH3-RGB.jpg" target="_blank" rel="noopener noreferrer">
-            <img src="../assets/projects/gaussian-splatting/APPEARANCE-SH3-RGB.jpg" data-rgb="../assets/projects/gaussian-splatting/APPEARANCE-SH3-RGB.jpg" data-directional="../assets/projects/gaussian-splatting/APPEARANCE-SH3-DIRECTIONAL.jpg" width="1260" height="700" loading="lazy" alt="Plateau et cruches · SH degré 3" aria-describedby="gs-directional-note" />
+          <a class="gs-appearance-image" href="../assets/projects/3dgs-studio/APPEARANCE-SH3-RGB.jpg" target="_blank" rel="noopener noreferrer">
+            <img src="../assets/projects/3dgs-studio/APPEARANCE-SH3-RGB.jpg" data-rgb="../assets/projects/3dgs-studio/APPEARANCE-SH3-RGB.jpg" data-directional="../assets/projects/3dgs-studio/APPEARANCE-SH3-DIRECTIONAL.jpg" width="1260" height="700" loading="lazy" alt="Plateau et cruches · SH degré 3" aria-describedby="gs-directional-note" />
           </a>
           <span class="gs-appearance-config mono">SH degré 3</span>
           <h3 data-fr="Harmoniques sphériques" data-en="Spherical harmonics">Harmoniques sphériques</h3>
@@ -140,8 +155,8 @@
         </article>
         <article class="gs-card gs-appearance-card">
           <span class="gs-appearance-mark mono">SG</span>
-          <a class="gs-appearance-image" href="../assets/projects/gaussian-splatting/APPEARANCE-SG-RGB.jpg" target="_blank" rel="noopener noreferrer">
-            <img src="../assets/projects/gaussian-splatting/APPEARANCE-SG-RGB.jpg" data-rgb="../assets/projects/gaussian-splatting/APPEARANCE-SG-RGB.jpg" data-directional="../assets/projects/gaussian-splatting/APPEARANCE-SG-DIRECTIONAL.jpg" width="1260" height="700" loading="lazy" alt="Plateau et cruches · SH degré 2 + 3 SG" aria-describedby="gs-directional-note" />
+          <a class="gs-appearance-image" href="../assets/projects/3dgs-studio/APPEARANCE-SG-RGB.jpg" target="_blank" rel="noopener noreferrer">
+            <img src="../assets/projects/3dgs-studio/APPEARANCE-SG-RGB.jpg" data-rgb="../assets/projects/3dgs-studio/APPEARANCE-SG-RGB.jpg" data-directional="../assets/projects/3dgs-studio/APPEARANCE-SG-DIRECTIONAL.jpg" width="1260" height="700" loading="lazy" alt="Plateau et cruches · SH degré 2 + 3 SG" aria-describedby="gs-directional-note" />
           </a>
           <span class="gs-appearance-config mono">SH degré 2 + 3 SG</span>
           <h3 data-fr="Gaussiennes sphériques" data-en="Spherical Gaussians">Gaussiennes sphériques</h3>
@@ -150,8 +165,8 @@
         </article>
         <article class="gs-card gs-appearance-card">
           <span class="gs-appearance-mark mono">Voronoi</span>
-          <a class="gs-appearance-image" href="../assets/projects/gaussian-splatting/APPEARANCE-VORONOI-RGB.jpg" target="_blank" rel="noopener noreferrer">
-            <img src="../assets/projects/gaussian-splatting/APPEARANCE-VORONOI-RGB.jpg" data-rgb="../assets/projects/gaussian-splatting/APPEARANCE-VORONOI-RGB.jpg" data-directional="../assets/projects/gaussian-splatting/APPEARANCE-VORONOI-DIRECTIONAL.jpg" width="1260" height="700" loading="lazy" alt="Plateau et cruches · Voronoi · 8 sites" aria-describedby="gs-directional-note" />
+          <a class="gs-appearance-image" href="../assets/projects/3dgs-studio/APPEARANCE-VORONOI-RGB.jpg" target="_blank" rel="noopener noreferrer">
+            <img src="../assets/projects/3dgs-studio/APPEARANCE-VORONOI-RGB.jpg" data-rgb="../assets/projects/3dgs-studio/APPEARANCE-VORONOI-RGB.jpg" data-directional="../assets/projects/3dgs-studio/APPEARANCE-VORONOI-DIRECTIONAL.jpg" width="1260" height="700" loading="lazy" alt="Plateau et cruches · Voronoi · 8 sites" aria-describedby="gs-directional-note" />
           </a>
           <span class="gs-appearance-config mono">Voronoi · 8 sites</span>
           <h3 data-fr="Voronoi sphérique" data-en="Spherical Voronoi">Voronoi sphérique</h3>
@@ -180,17 +195,17 @@
           </div>
         </div>
         <div class="gs-appearance-stage" id="gs-pair-stage" style="--split:50%">
-          <img id="gs-pair-image-a" src="../assets/projects/gaussian-splatting/APPEARANCE-SH3-RGB.jpg" width="1260" height="700" alt="Mod&#xE8;le compar&#xE9; &#xE0; gauche" />
-          <img id="gs-pair-image-b" class="gs-appearance-stage-overlay" src="../assets/projects/gaussian-splatting/APPEARANCE-SG-RGB.jpg" width="1260" height="700" alt="Mod&#xE8;le compar&#xE9; &#xE0; droite" />
-          <span class="gs-appearance-divider" aria-hidden="true"></span>
+          <img id="gs-pair-image-a" src="../assets/projects/3dgs-studio/APPEARANCE-SH3-RGB.jpg" width="1260" height="700" alt="Mod&#xE8;le compar&#xE9; &#xE0; gauche" />
+          <img id="gs-pair-image-b" class="gs-appearance-stage-overlay" src="../assets/projects/3dgs-studio/APPEARANCE-SG-RGB.jpg" width="1260" height="700" alt="Mod&#xE8;le compar&#xE9; &#xE0; droite" />
+          <span class="gs-appearance-divider" aria-hidden="true"><span class="gs-appearance-handle">⇄</span></span>
+          <input id="gs-pair-range" type="range" min="0" max="100" value="50" data-aria-fr="D&#xE9;placer le s&#xE9;parateur entre les deux mod&#xE8;les" data-aria-en="Move the divider between the two models" aria-label="D&#xE9;placer le s&#xE9;parateur entre les deux mod&#xE8;les" />
         </div>
         <div class="gs-appearance-pair-labels"><span id="gs-pair-label-a">SH · degr&#xE9; 3</span><span id="gs-pair-label-b">SH · degr&#xE9; 2 + 3 SG</span></div>
-        <label class="gs-appearance-range-label"><span data-fr="D&#xE9;placer le s&#xE9;parateur" data-en="Move the divider">D&#xE9;placer le s&#xE9;parateur</span><input id="gs-pair-range" type="range" min="0" max="100" value="50" data-aria-fr="D&#xE9;placer le s&#xE9;parateur entre les deux mod&#xE8;les" data-aria-en="Move the divider between the two models" aria-label="D&#xE9;placer le s&#xE9;parateur entre les deux mod&#xE8;les" /></label>
       </div>
       <p id="gs-directional-note" class="gs-appearance-protocol" data-fr="La contribution directionnelle affiche l’écart positif à la couleur moyenne angulaire de chaque primitive, avec un gain commun ×4, la même courbe de compression et un encodage sRGB pour l’écran. C’est une lecture des variations selon le point de vue, pas une séparation physique des matériaux et de l’éclairage." data-en="Directional contribution displays the positive deviation from each primitive’s angular mean color, using a shared ×4 gain, the same tone curve and sRGB screen encoding. It reveals view-dependent variations, rather than a physical separation of materials and lighting.">La contribution directionnelle affiche l’écart positif à la couleur moyenne angulaire de chaque primitive, avec un gain commun ×4, la même courbe de compression et un encodage sRGB pour l’écran. C’est une lecture des variations selon le point de vue, pas une séparation physique des matériaux et de l’éclairage.</p>
       <figure class="gs-card gs-appearance-film">
-        <video controls playsinline loop preload="metadata" width="1920" height="864" poster="../assets/projects/gaussian-splatting/APPEARANCE-COMPARE.jpg" aria-label="Trajet caméra identique : SH3, SH2 et trois SG, et Voronoi ; rendu RGB puis contribution directionnelle">
-          <source src="../assets/projects/gaussian-splatting/APPEARANCE-COMPARE.mp4" type="video/mp4" />
+        <video controls playsinline loop preload="metadata" width="1920" height="864" poster="../assets/projects/3dgs-studio/APPEARANCE-COMPARE.jpg" aria-label="Trajet caméra identique : SH3, SH2 et trois SG, et Voronoi ; rendu RGB puis contribution directionnelle">
+          <source src="../assets/projects/3dgs-studio/APPEARANCE-COMPARE.mp4" type="video/mp4" />
         </video>
         <figcaption class="gs-media-note mono" data-fr="Trois entraînements réels · même trajet caméra · RGB en haut, directionnel en bas · 14 s" data-en="Three real training runs · same camera path · RGB above, directional below · 14 s">Trois entraînements réels · même trajet caméra · RGB en haut, directionnel en bas · 14 s</figcaption>
       </figure>
@@ -205,27 +220,29 @@
       </div>
       <div class="gs-image-grid">
         <figure class="gs-card gs-image-card">
-          <img src="../assets/projects/gaussian-splatting/CAP-07A.png" loading="lazy" alt="Rendu de profondeur de la reconstruction" />
+          <img src="../assets/projects/3dgs-studio/CAP-07A.png" loading="lazy" alt="Rendu de profondeur de la reconstruction" />
           <figcaption><span class="gs-index mono">PROFONDEUR</span><span data-fr="Sortie du rendu · valeur illustrative" data-en="Rendered output · illustrative values">Sortie du rendu · valeur illustrative</span></figcaption>
         </figure>
         <figure class="gs-card gs-image-card">
-          <img src="../assets/projects/gaussian-splatting/CAP-07B.png" loading="lazy" alt="Vue RGB de la scène reconstruite" />
+          <img src="../assets/projects/3dgs-studio/CAP-07B.png" loading="lazy" alt="Vue RGB de la scène reconstruite" />
           <figcaption><span class="gs-index mono">RGB</span><span data-fr="Vue de la scène reconstruite" data-en="Reconstructed scene view">Vue de la scène reconstruite</span></figcaption>
         </figure>
       </div>
     </section>
 
     <section class="gs-section gs-next" aria-labelledby="gs-next-title">
-      <div class="gs-section-heading">
-        <p class="gs-eyebrow mono" data-fr="À COMPLÉTER" data-en="TO COMPLETE">À COMPLÉTER</p>
-        <h2 id="gs-next-title" data-fr="Une démonstration à compléter" data-en="One demo to complete">Une démonstration à compléter</h2>
-      </div>
-      <div class="gs-next-grid">
-        <article class="gs-next-card">
-          <span class="gs-index mono">05 / ÉDITION COLLECTIVE</span>
-          <h3 data-fr="Montrer avant, sélection, après" data-en="Show before, selection and after">Montrer avant, sélection, après</h3>
-          <p data-fr="Compléter les captures de sélection, découpe et sauvegarde sur une copie de scène." data-en="Add selection, cutout and save captures using a copy of the scene.">Compléter les captures de sélection, découpe et sauvegarde sur une copie de scène.</p>
-        </article>
+      <div class="gs-todo-banner">
+        <div class="gs-section-heading">
+          <span class="gs-todo-badge mono" data-fr="⚠ À COMPLÉTER" data-en="⚠ TO COMPLETE">⚠ À COMPLÉTER</span>
+          <h2 id="gs-next-title" data-fr="Une démonstration à compléter" data-en="One demo to complete">Une démonstration à compléter</h2>
+        </div>
+        <div class="gs-next-grid">
+          <article class="gs-next-card">
+            <span class="gs-index mono">05 / ÉDITION COLLECTIVE</span>
+            <h3 data-fr="Montrer avant, sélection, après" data-en="Show before, selection and after">Montrer avant, sélection, après</h3>
+            <p data-fr="Compléter les captures de sélection, découpe et sauvegarde sur une copie de scène." data-en="Add selection, cutout and save captures using a copy of the scene.">Compléter les captures de sélection, découpe et sauvegarde sur une copie de scène.</p>
+          </article>
+        </div>
       </div>
     </section>
 

@@ -1,0 +1,130 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta name="description" content="Segmentation interactive, inpainting et intégration CAO dans des scènes 3D Gaussian Splatting via une application web." />
+  <meta name="theme-color" content="#0a0c12" />
+  <title>Segmentation Web 3DGS — Mathis Boston</title>
+  <script>try { const t = localStorage.getItem('theme'); if (t) document.documentElement.setAttribute('data-theme', t); } catch {}</script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=DM+Serif+Display:ital@0;1&family=DM+Mono:wght@300;400;500&family=Instrument+Sans:wght@400;500;600&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="../style.css" />
+  <link rel="stylesheet" href="gaussian-splatting.css" />
+  <script src="gaussian-splatting.js" defer></script>
+</head>
+<body>
+  <a class="skip-link" href="#main">Aller au contenu</a>
+  <div id="noise" aria-hidden="true"></div>
+  <main id="main" class="gs-page">
+    <header class="gs-topbar">
+      <a class="gs-back mono" href="../index.html#experiences" data-fr="← Portfolio" data-en="← Portfolio">← Portfolio</a>
+      <div class="gs-tools">
+        <span class="gs-draft mono" data-fr="Projet professionnel · CEA LSI" data-en="Professional work · CEA LSI">Projet professionnel · CEA LSI</span>
+        <button id="gs-theme" type="button" aria-label="Changer le thème">☼</button>
+        <button id="gs-language" class="mono" type="button" aria-label="Switch language">EN</button>
+      </div>
+    </header>
+
+    <section class="gs-hero">
+      <div class="gs-hero-copy">
+        <p class="gs-eyebrow mono" data-fr="SEGMENTATION WEB · ÉDITION 3DGS · CEA LSI" data-en="WEB SEGMENTATION · 3DGS EDITING · CEA LSI">SEGMENTATION WEB · ÉDITION 3DGS · CEA LSI</p>
+        <h1 data-fr="Segmenter, éditer et recomposer une scène 3DGS." data-en="Segment, edit and recompose a 3DGS scene.">Segmenter, éditer et recomposer une scène 3DGS.</h1>
+        <p class="gs-intro" data-fr="Intégration d’outils interactifs de segmentation 3D, de suppression d’objets (inpainting) et d’insertion d’éléments CAO directement au sein d’une application web sous PlayCanvas." data-en="Integration of interactive 3D segmentation, object removal (inpainting), and CAD asset insertion directly inside a PlayCanvas web application.">Intégration d’outils interactifs de segmentation 3D, de suppression d’objets (inpainting) et d’insertion d’éléments CAO directement au sein d’une application web sous PlayCanvas.</p>
+        <div class="gs-byline mono">MATHIS BOSTON <span>·</span> <span data-fr="INGÉNIEUR R&amp;D" data-en="R&amp;D ENGINEER">INGÉNIEUR R&amp;D</span></div>
+      </div>
+      <figure class="gs-hero-visual">
+        <img src="../assets/projects/segmentation-web/1_full.png" alt="Scène 3DGS complète avant segmentation dans l’éditeur web" fetchpriority="high" />
+        <figcaption class="mono" data-fr="Scène 3DGS complète · vue dans l’éditeur" data-en="Full 3DGS scene · editor view">Scène 3DGS complète · vue dans l’éditeur</figcaption>
+      </figure>
+    </section>
+
+    <aside class="gs-tldr-strip" aria-label="En bref">
+      <div class="gs-tldr-item">
+        <span class="gs-tldr-label" data-fr="OBJECTIF" data-en="GOAL">OBJECTIF</span>
+        <p class="gs-tldr-value" data-fr="Éditer et recomposer des scènes 3DGS dans le navigateur." data-en="Edit and recompose 3DGS scenes directly in the browser.">Éditer et recomposer des scènes 3DGS dans le navigateur.</p>
+      </div>
+      <div class="gs-tldr-item">
+        <span class="gs-tldr-label" data-fr="RÉALISATION" data-en="BUILT">RÉALISATION</span>
+        <p class="gs-tldr-value" data-fr="Segmentation par clics, retrait/inpainting et insertion CAO." data-en="Click-based segmentation, object removal/inpainting &amp; CAD insertion.">Segmentation par clics, retrait/inpainting et insertion CAO.</p>
+      </div>
+      <div class="gs-tldr-item">
+        <span class="gs-tldr-label" data-fr="STACK" data-en="STACK">STACK</span>
+        <p class="gs-tldr-value">PlayCanvas · WebGL · SAM · 3DGS · FastAPI</p>
+      </div>
+    </aside>
+
+    <section class="gs-section" aria-labelledby="gs-steps-title">
+      <div class="gs-section-heading">
+        <p class="gs-eyebrow mono" data-fr="WORKFLOW D’ÉDITION" data-en="EDITING WORKFLOW">WORKFLOW D’ÉDITION</p>
+        <h2 id="gs-steps-title" data-fr="De la sélection à l’insertion CAO" data-en="From selection to CAD insertion">De la sélection à l’insertion CAO</h2>
+        <p data-fr="Quatre étapes dans l’application web pour isoler un objet, le retirer proprement de la scène et le remplacer par un modèle CAO." data-en="Four steps in the web application to isolate an object, cleanly remove it from the scene, and replace it with a CAD model.">Quatre étapes dans l’application web pour isoler un objet, le retirer proprement de la scène et le remplacer par un modèle CAO.</p>
+      </div>
+
+      <div class="gs-steps-grid">
+        <figure class="gs-card gs-step-card">
+          <img src="../assets/projects/segmentation-web/1_full.png" loading="lazy" alt="Étape 1 : scène 3DGS complète" />
+          <figcaption>
+            <span class="gs-index mono" data-fr="01 / SCÈNE COMPLÈTE" data-en="01 / FULL SCENE">01 / SCÈNE COMPLÈTE</span>
+            <h3 data-fr="Scène reconstruite initiale" data-en="Initial reconstructed scene">Scène reconstruite initiale</h3>
+            <p data-fr="Chargement de la scène 3D Gaussian Splatting dans l’interface web." data-en="Loading the 3D Gaussian Splatting scene in the web interface.">Chargement de la scène 3D Gaussian Splatting dans l’interface web.</p>
+          </figcaption>
+        </figure>
+
+        <figure class="gs-card gs-step-card">
+          <img src="../assets/projects/segmentation-web/2_selected.png" loading="lazy" alt="Étape 2 : sélection interactive de l’objet cible" />
+          <figcaption>
+            <span class="gs-index mono" data-fr="02 / SÉLECTION" data-en="02 / SELECTION">02 / SÉLECTION</span>
+            <h3 data-fr="Segmentation interactive" data-en="Interactive segmentation">Segmentation interactive</h3>
+            <p data-fr="Désignation par clics 2D propagée aux gaussiennes 3D correspondantes." data-en="2D click prompts propagated to the corresponding 3D Gaussians.">Désignation par clics 2D propagée aux gaussiennes 3D correspondantes.</p>
+          </figcaption>
+        </figure>
+
+        <figure class="gs-card gs-step-card">
+          <img src="../assets/projects/segmentation-web/3_removed.png" loading="lazy" alt="Étape 3 : objet supprimé et scène nettoyée" />
+          <figcaption>
+            <span class="gs-index mono" data-fr="03 / SUPPRESSION" data-en="03 / REMOVAL">03 / SUPPRESSION</span>
+            <h3 data-fr="Retrait &amp; nettoyage de la zone" data-en="Removal &amp; region cleanup">Retrait &amp; nettoyage de la zone</h3>
+            <p data-fr="Suppression des primitives segmentées et reconstruction de l’arrière-plan." data-en="Removing segmented primitives and restoring the background.">Suppression des primitives segmentées et reconstruction de l’arrière-plan.</p>
+          </figcaption>
+        </figure>
+
+        <figure class="gs-card gs-step-card">
+          <img src="../assets/projects/segmentation-web/4_cao.png" loading="lazy" alt="Étape 4 : intégration d’un modèle CAO dans la scène 3DGS" />
+          <figcaption>
+            <span class="gs-index mono" data-fr="04 / INTÉGRATION CAO" data-en="04 / CAD INSERTION">04 / INTÉGRATION CAO</span>
+            <h3 data-fr="Insertion d’un objet CAO" data-en="CAD model insertion">Insertion d’un objet CAO</h3>
+            <p data-fr="Positionnement d’un asset maillé (CAO) à la place de l’élément retiré." data-en="Placing a mesh CAD asset in place of the removed element.">Positionnement d’un asset maillé (CAO) à la place de l’élément retiré.</p>
+          </figcaption>
+        </figure>
+      </div>
+    </section>
+
+    <section class="gs-section" aria-labelledby="gs-demo-title">
+      <div class="gs-section-heading">
+        <p class="gs-eyebrow mono" data-fr="DÉMONSTRATION EN DIRECT" data-en="LIVE DEMONSTRATION">DÉMONSTRATION EN DIRECT</p>
+        <h2 id="gs-demo-title" data-fr="L’outil en action" data-en="The tool in action">L’outil en action</h2>
+      </div>
+
+      <div class="gs-video-grid">
+        <article class="gs-card gs-card-wide">
+          <div class="gs-card-copy">
+            <span class="gs-index mono" data-fr="01 / SEGMENTATION WEB" data-en="01 / WEB SEGMENTATION">01 / SEGMENTATION WEB</span>
+            <h3 data-fr="Sélection et édition dans le navigateur" data-en="In-browser selection and editing">Sélection et édition dans le navigateur</h3>
+            <p data-fr="Capture temps réel de l’interface web : sélection interactive sur la scène 3DGS, isolation de l’objet et mise à jour immédiate du rendu." data-en="Real-time capture of the web interface: interactive selection on the 3DGS scene, object isolation, and immediate render update.">Capture temps réel de l’interface web : sélection interactive sur la scène 3DGS, isolation de l’objet et mise à jour immédiate du rendu.</p>
+          </div>
+          <video controls playsinline preload="metadata" poster="../assets/projects/segmentation-web/1_full.png" aria-label="Capture vidéo de la segmentation interactive dans l’éditeur web 3DGS">
+            <source src="../assets/projects/segmentation-web/recording_h264.mp4" type="video/mp4" />
+          </video>
+          <p class="gs-media-note mono" data-fr="Capture réelle de l’application web · segmentation &amp; édition" data-en="Real web app capture · segmentation &amp; editing">Capture réelle de l’application web · segmentation &amp; édition</p>
+        </article>
+      </div>
+    </section>
+
+    <footer class="gs-credits">
+      <div class="gs-footer-row mono"><span>© 2026 MATHIS BOSTON</span><a href="../index.html#experiences" data-fr="RETOUR AU PORTFOLIO ↑" data-en="BACK TO PORTFOLIO ↑">RETOUR AU PORTFOLIO ↑</a></div>
+    </footer>
+  </main>
+</body>
+</html>

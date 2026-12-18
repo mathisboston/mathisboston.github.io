@@ -157,6 +157,10 @@ toggle.addEventListener("click", () => {
   document.querySelectorAll("[data-fr]").forEach(el => {
     el.textContent = el.dataset[lang];
   });
+  avatarContainer.setAttribute(
+    "aria-label",
+    lang === "fr" ? "Ouvrir l’avatar 3D complet" : "Open full 3D avatar"
+  );
 });
 
 // init text
@@ -199,3 +203,35 @@ const navObserver = new IntersectionObserver((entries) => {
 }, { threshold: 0.0, rootMargin: "-10% 0px -85% 0px" });
 
 sections.forEach(s => navObserver.observe(s));
+
+window.addEventListener("scroll", () => {
+  if (window.scrollY <= 40) {
+    navLinks.forEach(link => {
+      const isActive = link.getAttribute("href") === "#profil";
+      link.classList.toggle("active", isActive);
+      if (isActive) link.setAttribute("aria-current", "true");
+      else link.removeAttribute("aria-current");
+    });
+  }
+}, { passive: true });
+
+// =====================
+// EXPERIENCE VIDEO PREVIEW ON HOVER / FOCUS
+// =====================
+const prefersReducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+if (!prefersReducedMotion) {
+  document.querySelectorAll(".exp-preview-card").forEach(card => {
+    const video = card.querySelector("video");
+    if (!video) return;
+    const playPreview = () => {
+      video.play().catch(() => {});
+    };
+    const pausePreview = () => {
+      video.pause();
+    };
+    card.addEventListener("mouseenter", playPreview);
+    card.addEventListener("mouseleave", pausePreview);
+    card.addEventListener("focusin", playPreview);
+    card.addEventListener("focusout", pausePreview);
+  });
+}

@@ -1,0 +1,223 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta name="description" content="Pipeline de reconstruction 3D Gaussian Splatting à partir de vidéos 360° : préparation de vues, estimation de profondeur et calibration SfM." />
+  <meta name="theme-color" content="#0a0c12" />
+  <title>360° vers 3DGS — Mathis Boston</title>
+  <script>try { const t = localStorage.getItem('theme'); if (t) document.documentElement.setAttribute('data-theme', t); } catch {}</script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=DM+Serif+Display:ital@0;1&family=DM+Mono:wght@300;400;500&family=Instrument+Sans:wght@400;500;600&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="../style.css" />
+  <link rel="stylesheet" href="gaussian-splatting.css" />
+  <script src="gaussian-splatting.js" defer></script>
+</head>
+<body>
+  <a class="skip-link" href="#main">Aller au contenu</a>
+  <div id="noise" aria-hidden="true"></div>
+  <main id="main" class="gs-page">
+    <header class="gs-topbar">
+      <a class="gs-back mono" href="../index.html#experiences" data-fr="← Portfolio" data-en="← Portfolio">← Portfolio</a>
+      <div class="gs-tools">
+        <span class="gs-draft mono" data-fr="Projet professionnel · CEA LSI" data-en="Professional work · CEA LSI">Projet professionnel · CEA LSI</span>
+        <button id="gs-theme" type="button" aria-label="Changer le thème">☼</button>
+        <button id="gs-language" class="mono" type="button" aria-label="Switch language">EN</button>
+      </div>
+    </header>
+
+    <section class="gs-hero">
+      <div class="gs-hero-copy">
+        <p class="gs-eyebrow mono" data-fr="R&amp;D · VIDÉO 360° · RECONSTRUCTION 3DGS" data-en="R&amp;D · 360° VIDEO · 3DGS RECONSTRUCTION">R&amp;D · VIDÉO 360° · RECONSTRUCTION 3DGS</p>
+        <h1 data-fr="De la capture 360° à la scène 3DGS." data-en="From 360° capture to a 3DGS scene.">De la capture 360° à la scène 3DGS.</h1>
+        <p class="gs-intro" data-fr="Exploitation de captures 360° pour la reconstruction de scènes par champs de radiance et 3D Gaussian Splatting : extraction de vues perspectives, estimation de profondeur et calibration SfM." data-en="Processing 360° captures for radiance-field and 3D Gaussian Splatting reconstruction: perspective view extraction, depth estimation, and SfM calibration.">Exploitation de captures 360° pour la reconstruction de scènes par champs de radiance et 3D Gaussian Splatting : extraction de vues perspectives, estimation de profondeur et calibration SfM.</p>
+        <div class="gs-byline mono">MATHIS BOSTON <span>·</span> <span data-fr="INGÉNIEUR R&amp;D" data-en="R&amp;D ENGINEER">INGÉNIEUR R&amp;D</span></div>
+      </div>
+      <figure class="gs-hero-visual">
+        <video controls autoplay muted loop playsinline preload="metadata" poster="../assets/projects/360-to-3dgs/public_indoor/01-equirectangular-frame.jpg" aria-label="Aperçu RGB-D : vidéo 360° en intérieur et profondeur DA360 synchronisées">
+          <source src="../assets/projects/360-to-3dgs/public_indoor/05-rgbd-preview.mp4" type="video/mp4" />
+        </video>
+        <figcaption class="mono" data-fr="Aperçu RGB-D · DA360 (scène intérieure CC0)" data-en="RGB-D preview · DA360 (CC0 indoor scene)">Aperçu RGB-D · DA360 (scène intérieure CC0)</figcaption>
+      </figure>
+    </section>
+
+    <aside class="gs-tldr-strip" aria-label="En bref">
+      <div class="gs-tldr-item">
+        <span class="gs-tldr-label" data-fr="OBJECTIF" data-en="GOAL">OBJECTIF</span>
+        <p class="gs-tldr-value" data-fr="Reconstruire une scène 3DGS depuis une seule vidéo 360°." data-en="Reconstruct a 3DGS scene from a single 360° video.">Reconstruire une scène 3DGS depuis une seule vidéo 360°.</p>
+      </div>
+      <div class="gs-tldr-item">
+        <span class="gs-tldr-label" data-fr="RÉALISATION" data-en="BUILT">RÉALISATION</span>
+        <p class="gs-tldr-value" data-fr="Projection perspective, masquage, profondeur et calibration SfM." data-en="Perspective projection, masking, depth priors &amp; SfM calibration.">Projection perspective, masquage, profondeur et calibration SfM.</p>
+      </div>
+      <div class="gs-tldr-item">
+        <span class="gs-tldr-label" data-fr="STACK" data-en="STACK">STACK</span>
+        <p class="gs-tldr-value">Python · PyTorch · WAFT · SAM 3.1 · DA360 · COLMAP · 3DGS</p>
+      </div>
+    </aside>
+
+    <section class="gs-section" aria-labelledby="gs-360-pipeline-title">
+      <div class="gs-section-heading">
+        <p class="gs-eyebrow mono" data-fr="PIPELINE DE RECONSTRUCTION" data-en="RECONSTRUCTION PIPELINE">PIPELINE DE RECONSTRUCTION</p>
+        <h2 id="gs-360-pipeline-title" data-fr="Préparer, calibrer, reconstruire" data-en="Prepare, calibrate, reconstruct">Préparer, calibrer, reconstruire</h2>
+        <p data-fr="Les caméras 360° simplifient l’acquisition sur le terrain en une seule trajectoire, mais nécessitent un pipeline adapté avant l’entraînement." data-en="360° cameras simplify field capture into a single trajectory, but require a dedicated preprocessing pipeline before training.">Les caméras 360° simplifient l’acquisition sur le terrain en une seule trajectoire, mais nécessitent un pipeline adapté avant l’entraînement.</p>
+      </div>
+
+      <div class="gs-pipeline-diagram" role="img" aria-label="Schéma du pipeline 360° vers 3D Gaussian Splatting">
+        <svg viewBox="0 0 980 150" fill="none" xmlns="http://www.w3.org/2000/svg">
+          <defs>
+            <marker id="gs-arrow" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+              <path d="M 1 1 L 9 5 L 1 9 z" fill="var(--accent)" />
+            </marker>
+          </defs>
+          <!-- Step 1 -->
+          <rect x="8" y="22" width="166" height="106" rx="10" fill="var(--bg, #0b0e14)" stroke="var(--border2)" stroke-width="1.5" />
+          <text x="24" y="48" fill="var(--accent)" font-family="'DM Mono', monospace" font-size="11" letter-spacing="1.2">01 · INPUT</text>
+          <text x="24" y="74" fill="var(--text)" font-family="'Instrument Sans', sans-serif" font-size="15" font-weight="600">360° Video</text>
+          <text x="24" y="96" fill="var(--muted)" font-family="'Instrument Sans', sans-serif" font-size="12">Equirectangular</text>
+          <text x="24" y="112" fill="var(--muted)" font-family="'Instrument Sans', sans-serif" font-size="12">single trajectory</text>
+
+          <line x1="178" y1="75" x2="206" y2="75" stroke="var(--accent)" stroke-width="2" marker-end="url(#gs-arrow)" />
+
+          <!-- Step 2 -->
+          <rect x="210" y="22" width="166" height="106" rx="10" fill="var(--bg, #0b0e14)" stroke="var(--border2)" stroke-width="1.5" />
+          <text x="226" y="48" fill="var(--accent)" font-family="'DM Mono', monospace" font-size="11" letter-spacing="1.2">02 · PROJECTION</text>
+          <text x="226" y="74" fill="var(--text)" font-family="'Instrument Sans', sans-serif" font-size="15" font-weight="600">Pinhole Views</text>
+          <text x="226" y="96" fill="var(--muted)" font-family="'Instrument Sans', sans-serif" font-size="12">Cubemap / rig</text>
+          <text x="226" y="112" fill="var(--muted)" font-family="'Instrument Sans', sans-serif" font-size="12">blur filtering</text>
+
+          <line x1="380" y1="75" x2="408" y2="75" stroke="var(--accent)" stroke-width="2" marker-end="url(#gs-arrow)" />
+
+          <!-- Step 3 -->
+          <rect x="412" y="22" width="166" height="106" rx="10" fill="var(--bg, #0b0e14)" stroke="var(--border2)" stroke-width="1.5" />
+          <text x="428" y="48" fill="var(--accent)" font-family="'DM Mono', monospace" font-size="11" letter-spacing="1.2">03 · PRIORS</text>
+          <text x="428" y="74" fill="var(--text)" font-family="'Instrument Sans', sans-serif" font-size="15" font-weight="600">Depth &amp; Masks</text>
+          <text x="428" y="96" fill="var(--muted)" font-family="'Instrument Sans', sans-serif" font-size="12">Monocular depth</text>
+          <text x="428" y="112" fill="var(--muted)" font-family="'Instrument Sans', sans-serif" font-size="12">+ operator mask</text>
+
+          <line x1="582" y1="75" x2="610" y2="75" stroke="var(--accent)" stroke-width="2" marker-end="url(#gs-arrow)" />
+
+          <!-- Step 4 -->
+          <rect x="614" y="22" width="166" height="106" rx="10" fill="var(--bg, #0b0e14)" stroke="var(--border2)" stroke-width="1.5" />
+          <text x="630" y="48" fill="var(--accent)" font-family="'DM Mono', monospace" font-size="11" letter-spacing="1.2">04 · GEOMETRY</text>
+          <text x="630" y="74" fill="var(--text)" font-family="'Instrument Sans', sans-serif" font-size="15" font-weight="600">COLMAP SfM</text>
+          <text x="630" y="96" fill="var(--muted)" font-family="'Instrument Sans', sans-serif" font-size="12">Camera poses &amp;</text>
+          <text x="630" y="112" fill="var(--muted)" font-family="'Instrument Sans', sans-serif" font-size="12">sparse point cloud</text>
+
+          <line x1="784" y1="75" x2="812" y2="75" stroke="var(--accent)" stroke-width="2" marker-end="url(#gs-arrow)" />
+
+          <!-- Step 5 -->
+          <rect x="816" y="22" width="156" height="106" rx="10" fill="var(--bg, #0b0e14)" stroke="var(--accent)" stroke-width="2" />
+          <text x="832" y="48" fill="var(--accent)" font-family="'DM Mono', monospace" font-size="11" letter-spacing="1.2">05 · OUTPUT</text>
+          <text x="832" y="74" fill="var(--text)" font-family="'Instrument Sans', sans-serif" font-size="15" font-weight="600">3DGS Scene</text>
+          <text x="832" y="96" fill="var(--muted)" font-family="'Instrument Sans', sans-serif" font-size="12">Real-time splat</text>
+          <text x="832" y="112" fill="var(--muted)" font-family="'Instrument Sans', sans-serif" font-size="12">rendering</text>
+        </svg>
+      </div>
+
+      <div class="gs-pipeline-flow">
+        <article class="gs-pipeline-step">
+          <span class="gs-index mono" data-fr="01 / CAPTURE" data-en="01 / CAPTURE">01 / CAPTURE</span>
+          <h3 data-fr="Flux équirectangulaire" data-en="Equirectangular stream">Flux équirectangulaire</h3>
+          <p data-fr="Acquisition rapide sur le terrain en un seul passage à 360°." data-en="Fast single-pass field acquisition in 360°.">Acquisition rapide sur le terrain en un seul passage à 360°.</p>
+        </article>
+        <article class="gs-pipeline-step">
+          <span class="gs-index mono" data-fr="02 / EXTRACTION" data-en="02 / EXTRACTION">02 / EXTRACTION</span>
+          <h3 data-fr="Vues perspectives" data-en="Perspective views">Vues perspectives</h3>
+          <p data-fr="Reprojection cubemap/multi-caméras et sélection des frames nettes." data-en="Cubemap/multi-view reprojection and sharp-frame selection.">Reprojection cubemap/multi-caméras et sélection des frames nettes.</p>
+        </article>
+        <article class="gs-pipeline-step">
+          <span class="gs-index mono" data-fr="03 / MASQUAGE" data-en="03 / MASKING">03 / MASQUAGE</span>
+          <h3 data-fr="Profondeur &amp; masques" data-en="Depth &amp; masks">Profondeur &amp; masques</h3>
+          <p data-fr="Suppression de l’opérateur/perche et génération de cartes de profondeur." data-en="Operator/rig masking and monocular depth map generation.">Suppression de l’opérateur/perche et génération de cartes de profondeur.</p>
+        </article>
+        <article class="gs-pipeline-step">
+          <span class="gs-index mono" data-fr="04 / CALIBRATION" data-en="04 / CALIBRATION">04 / CALIBRATION</span>
+          <h3 data-fr="Poses SfM / COLMAP" data-en="SfM / COLMAP poses">Poses SfM / COLMAP</h3>
+          <p data-fr="Estimation robuste des poses caméras et du nuage initial." data-en="Robust camera pose estimation and initial sparse cloud.">Estimation robuste des poses caméras et du nuage initial.</p>
+        </article>
+        <article class="gs-pipeline-step">
+          <span class="gs-index mono" data-fr="05 / RENDU" data-en="05 / RENDERING">05 / RENDU</span>
+          <h3 data-fr="Reconstruction 3DGS" data-en="3DGS reconstruction">Reconstruction 3DGS</h3>
+          <p data-fr="Entraînement guidé par la géométrie pour une scène navigable temps réel." data-en="Depth-guided training for a real-time navigable scene.">Entraînement guidé par la géométrie pour une scène navigable temps réel.</p>
+        </article>
+      </div>
+    </section>
+
+    <section class="gs-section" aria-labelledby="gs-360-illus-title">
+      <div class="gs-section-heading">
+        <p class="gs-eyebrow mono" data-fr="ILLUSTRATIONS TECHNIQUES" data-en="TECHNICAL ILLUSTRATIONS">ILLUSTRATIONS TECHNIQUES</p>
+        <h2 id="gs-360-illus-title" data-fr="De l’équirectangulaire au nuage 3D" data-en="From equirectangular to the 3D point cloud">De l’équirectangulaire au nuage 3D</h2>
+        <p data-fr="Sorties réelles sur une scène intérieure CC0 : vues perspectives extraites, carte de profondeur DA360 sans artefact de blending, nuage de points 3D et translation de caméra virtuelle." data-en="Real outputs on a CC0 indoor scene: extracted pinhole views, clean DA360 inverse depth map without blending halos, 3D point cloud, and virtual camera translation.">Sorties réelles sur une scène intérieure CC0 : vues perspectives extraites, carte de profondeur DA360 sans artefact de blending, nuage de points 3D et translation de caméra virtuelle.</p>
+      </div>
+
+      <div class="gs-steps-grid">
+        <figure class="gs-card gs-step-card">
+          <img src="../assets/projects/360-to-3dgs/public_indoor/02-perspective-views.jpg" loading="lazy" alt="Quatre vues perspectives extraites de la scène 360° intérieure" />
+          <figcaption>
+            <span class="gs-index mono" data-fr="01 / VUES PERSPECTIVES" data-en="01 / PERSPECTIVE VIEWS">01 / VUES PERSPECTIVES</span>
+            <h3 data-fr="Extraction multi-vues (FOV 90°)" data-en="Multi-view pinhole extraction (90° FOV)">Extraction multi-vues (FOV 90°)</h3>
+            <p data-fr="Projection de l’équirectangulaire en 4 vues perspectives rectilinéaires (yaw −90°, 0°, +68°, +140°)." data-en="Projecting the equirectangular stream into 4 rectilinear pinhole views (yaw −90°, 0°, +68°, +140°).">Projection de l’équirectangulaire en 4 vues perspectives rectilinéaires (yaw −90°, 0°, +68°, +140°).</p>
+          </figcaption>
+        </figure>
+
+        <figure class="gs-card gs-step-card">
+          <img src="../assets/projects/360-to-3dgs/public_indoor/03-equirectangular-depth.png" loading="lazy" alt="Carte de profondeur inverse 360° DA360 nette sur l’intérieur du métro" />
+          <figcaption>
+            <span class="gs-index mono" data-fr="02 / PROFONDEUR 360°" data-en="02 / 360° DEPTH">02 / PROFONDEUR 360°</span>
+            <h3 data-fr="Profondeur équirectangulaire DA360" data-en="DA360 equirectangular depth">Profondeur équirectangulaire DA360</h3>
+            <p data-fr="Estimation directe DA360 avec suréchantillonnage guidé : barres chromées, rampes, plafonniers et allée parfaitement détachés sans halo de blending." data-en="Direct DA360 estimation with guided upsampling: grab poles, handrails, ceiling lights, and aisles cleanly separated with zero blending halos.">Estimation directe DA360 avec suréchantillonnage guidé : barres chromées, rampes, plafonniers et allée parfaitement détachés sans halo de blending.</p>
+          </figcaption>
+        </figure>
+
+        <figure class="gs-card gs-step-card">
+          <img src="../assets/projects/360-to-3dgs/public_indoor/04-pointcloud-render.png" loading="lazy" alt="Rendu en coupe du nuage de points 3D de l’intérieur de la rame" />
+          <figcaption>
+            <span class="gs-index mono" data-fr="03 / NUAGE 3D" data-en="03 / 3D POINT CLOUD">03 / NUAGE 3D</span>
+            <h3 data-fr="Nuage de points 3D en coupe" data-en="Cutaway 3D point cloud">Nuage de points 3D en coupe</h3>
+            <p data-fr="Rétroprojection géométrique de la sphère RGB-D en nuage de points 3D métrique autour de l’origine caméra." data-en="Geometric back-projection of the RGB-D sphere into a metric 3D point cloud around the camera origin.">Rétroprojection géométrique de la sphère RGB-D en nuage de points 3D métrique autour de l’origine caméra.</p>
+          </figcaption>
+        </figure>
+
+        <figure class="gs-card gs-step-card">
+          <img src="../assets/projects/360-to-3dgs/public_indoor/07-perspective-translation.jpg" loading="lazy" alt="Comparaison Gauche (-0,28 m), Centre (0 m) et Droite (+0,28 m) montrant la parallaxe 3D" />
+          <figcaption>
+            <span class="gs-index mono" data-fr="04 / TRANSLATION 3D" data-en="04 / 3D TRANSLATION">04 / TRANSLATION 3D</span>
+            <h3 data-fr="Parallaxe Gauche / Centre / Droite" data-en="Left / Center / Right parallax">Parallaxe Gauche / Centre / Droite</h3>
+            <p data-fr="Déplacement latéral (±0,28 m) prouvant la géométrie 3D réelle : la barre chromée glisse nettement devant la porte et l’allée." data-en="Lateral shift (±0.28 m) proving real 3D geometry: the foreground grab pole shifts cleanly across the door and aisle.">Déplacement latéral (±0,28 m) prouvant la géométrie 3D réelle : la barre chromée glisse nettement devant la porte et l’allée.</p>
+          </figcaption>
+        </figure>
+      </div>
+    </section>
+
+    <section class="gs-section" aria-labelledby="gs-360-parallax-title">
+      <div class="gs-section-heading">
+        <p class="gs-eyebrow mono" data-fr="VALIDATION GÉOMÉTRIQUE" data-en="GEOMETRIC VALIDATION">VALIDATION GÉOMÉTRIQUE</p>
+        <h2 id="gs-360-parallax-title" data-fr="Vue perspective avec translation 3D" data-en="Translated 3D perspective view">Vue perspective avec translation 3D</h2>
+      </div>
+
+      <div class="gs-video-grid">
+        <article class="gs-card gs-card-wide">
+          <div class="gs-card-copy">
+            <span class="gs-index mono" data-fr="05 / PARALLAXE 3D" data-en="05 / 3D PARALLAX">05 / PARALLAXE 3D</span>
+            <h3 data-fr="Caméra virtuelle translatée dans le nuage" data-en="Virtual camera translated inside the point cloud">Caméra virtuelle translatée dans le nuage</h3>
+            <p data-fr="Contrairement à une simple rotation 2D dans une image 360°, la caméra pinhole virtuelle (FOV 82°) se translate latéralement de ±0,28 m dans le nuage RGB-D reconstruit, révélant la parallaxe réelle entre la barre de maintien et l’arrière-plan." data-en="Unlike a 2D rotation inside a 360° image, the virtual pinhole camera (82° FOV) translates laterally by ±0.28 m inside the unprojected RGB-D point cloud, revealing true depth parallax between the foreground grab pole and the background.">Contrairement à une simple rotation 2D dans une image 360°, la caméra pinhole virtuelle (FOV 82°) se translate latéralement de ±0,28 m dans le nuage RGB-D reconstruit, révélant la parallaxe réelle entre la barre de maintien et l’arrière-plan.</p>
+          </div>
+          <video controls autoplay muted loop playsinline preload="metadata" poster="../assets/projects/360-to-3dgs/public_indoor/07-perspective-translation.jpg" aria-label="Vidéo de translation latérale d’une caméra virtuelle dans le nuage de points 3D">
+            <source src="../assets/projects/360-to-3dgs/public_indoor/07-perspective-translation.mp4" type="video/mp4" />
+          </video>
+          <p class="gs-media-note mono" data-fr="Translation ±0,28 m · FOV 82° · nuage RGB-D 3840×1920" data-en="±0.28 m translation · 82° FOV · 3840×1920 RGB-D point cloud">Translation ±0,28 m · FOV 82° · nuage RGB-D 3840×1920</p>
+        </article>
+      </div>
+    </section>
+
+    <footer class="gs-credits">
+      <p class="gs-eyebrow mono" data-fr="CRÉDITS · VIDÉO 360° PUBLIQUE" data-en="PUBLIC 360° VIDEO CREDITS">CRÉDITS · VIDÉO 360° PUBLIQUE</p>
+      <p><strong>Svetlov Artem (2023).</strong> <em>Moscow metro train Sokolniki interior shot on spherical camera.</em> Wikimedia Commons.</p>
+      <p><a href="https://commons.wikimedia.org/wiki/File:Moscow_metro_train_Sokolniki_interior_shot_on_spherical_camera_2023-03.MP4.webm" target="_blank" rel="noopener noreferrer" data-fr="Source Wikimedia Commons ↗" data-en="Wikimedia Commons source ↗">Source Wikimedia Commons ↗</a> · <a href="https://creativecommons.org/publicdomain/zero/1.0/" target="_blank" rel="noopener noreferrer">CC0 1.0</a></p>
+      <div class="gs-footer-row mono"><span>© 2026 MATHIS BOSTON</span><a href="../index.html#experiences" data-fr="RETOUR AU PORTFOLIO ↑" data-en="BACK TO PORTFOLIO ↑">RETOUR AU PORTFOLIO ↑</a></div>
+    </footer>
+  </main>
+</body>
+</html>
