@@ -43,7 +43,7 @@ jobs:
               publish = (
                   name in {'index.html', 'main.js', 'avatar-modal.js', 'avatar-reveal.js', 'style.css', '.docs/CAPTURE_DEMO.md'}
                   or name.startswith('assets/')
-                  or (name.startswith('demo/') and source.suffix in {'.html', '.css', '.js', '.mjs'})
+                  or (name.startswith('demo/') and source.suffix in {'.html', '.css', '.js', '.mjs', '.mp4', '.jpg', '.jpeg', '.png', '.webp'})
               )
               if not publish:
                   continue
