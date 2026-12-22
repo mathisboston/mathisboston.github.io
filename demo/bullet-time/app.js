@@ -31,7 +31,11 @@ function status(text, progress) {
 function controls() {
   for (const id of ['timestamp']) el[id].disabled = busy || !media;
   for (const id of ['suggest', 'prepare']) el[id].disabled = busy || motionPending || !media || picking || pivotPending || maskEditorOpen;
-  for (const id of ['intensity', 'trajectory']) el[id].disabled = busy || !media || picking || pivotPending || maskEditorOpen;
+  for (const id of ['trajectory']) el[id].disabled = busy || !media || picking || pivotPending || maskEditorOpen;
+  if (el.duration) el.duration.disabled = busy || !media || picking || pivotPending || maskEditorOpen;
+  el.intensity.disabled = busy || !media || picking || pivotPending || maskEditorOpen || trajectory === 'orbit';
+  if (el['orbit-radius-wrap']) el['orbit-radius-wrap'].hidden = trajectory !== 'orbit';
+  if (el['orbit-radius']) el['orbit-radius'].disabled = busy || !media || picking || pivotPending || maskEditorOpen;
   el.generate.disabled = busy || motionPending || !effect || picking || pivotPending || maskEditorOpen;
   if (el['edge-cut']) el['edge-cut'].disabled = busy || motionPending || !effect || picking || pivotPending || maskEditorOpen;
   if (el['explore-3d']) el['explore-3d'].disabled = busy || motionPending || !effect || picking || pivotPending || maskEditorOpen;
@@ -100,8 +104,9 @@ async function playPreview() {
   const context = el.preview.getContext('2d');
   previewTask = (async () => {
     const start = performance.now();
+    const durationMs = (el.duration ? Number(el.duration.value) : 2) * 1000;
     while (token === previewToken) {
-      const p = Math.min(1, (performance.now() - start) / 2000);
+      const p = Math.min(1, (performance.now() - start) / durationMs);
       const canvas = await currentEffect.render(p);
       if (token !== previewToken) break;
       context.drawImage(canvas, 0, 0);
@@ -453,16 +458,32 @@ async function enableAmplifiedMode() {
   el['v2-fallback'].textContent = '';
   await runTask(async signal => {
     const started = performance.now();
-    status('Détection du sujet à partir de la profondeur…', 0);
-    const mask = await targetEffect.autoMask({ ...pivot }, signal,
-      event => progressMessage('Détection du sujet à partir de la profondeur…', event));
-    signal.throwIfAborted();
-    if (targetEffect !== effect) return;
-    setupMask(mask);
     const original = await targetEffect.render(0);
     signal.throwIfAborted();
     el.preview.width = media.width; el.preview.height = media.height;
     el.preview.getContext('2d').drawImage(original, 0, 0, media.width, media.height);
+    let mask;
+    try {
+      status('Segmentation du sujet avec SlimSAM…', null);
+      await encodeSamImage(el.preview, `${effectTime}`, data => {
+        if (data.type === 'fallback') status('SlimSAM : passage au moteur CPU…', null);
+        else if (data.event?.status === 'progress' && Number.isFinite(data.event.progress)) {
+          status(`Téléchargement SlimSAM… ${Math.round(data.event.progress)} %`, data.event.progress);
+        }
+      });
+      signal.throwIfAborted();
+      samPoints = [[Math.round(pivot.u * media.width), Math.round(pivot.v * media.height)]];
+      samLabels = [1];
+      mask = await segmentSamPoints(samPoints, samLabels, targetEffect.source.width, targetEffect.source.height);
+      signal.throwIfAborted();
+    } catch {
+      status('Détection du sujet à partir de la profondeur…', 0);
+      mask = await targetEffect.autoMask({ ...pivot }, signal,
+        event => progressMessage('Détection du sujet à partir de la profondeur…', event));
+      signal.throwIfAborted();
+    }
+    if (targetEffect !== effect) return;
+    setupMask(mask);
     el['preview-wrap'].hidden = false;
     el['source-wrap'].hidden = true;
     maskEditorOpen = true;
@@ -829,10 +850,23 @@ el.intensity.addEventListener('input', async () => {
   clearResult();
   if (effect) await queueEffectChange(applyEffectSettings);
 });
+if (el.duration) el.duration.addEventListener('input', () => {
+  el['duration-label'].value = `${Number(el.duration.value).toFixed(1).replace('.', ',')} s`;
+});
 el.trajectory.addEventListener('change', async () => {
   trajectory = el.trajectory.value;
+  controls();
   clearResult();
   if (effect) await queueEffectChange(applyEffectSettings);
+});
+if (el['orbit-radius']) el['orbit-radius'].addEventListener('input', async () => {
+  const val = Number(el['orbit-radius'].value) / 100;
+  el['orbit-radius-label'].value = `${val.toFixed(2).replace('.', ',')}×`;
+  if (effect) {
+    effect.orbitRadius = val;
+    clearResult();
+    if (exploring3d) renderOrbitFrame();
+  }
 });
 el.amplitude.addEventListener('input', async () => {
   updateAmplitudeLabel();
@@ -1006,7 +1040,7 @@ function enterExplore3d() {
   if (!effect || busy || picking || maskEditorOpen) return;
   void stopPreview();
   exploring3d = true;
-  orbitYaw = 0; orbitPitch = 0; orbitDolly = 1;
+  orbitYaw = 0; orbitPitch = 0; orbitDolly = 1.35;
   el['explore-3d'].textContent = '× Quitter 3D';
   el['explore-3d'].classList.add('active');
   el.preview.style.cursor = 'grab';
@@ -1081,13 +1115,14 @@ el.prepare.addEventListener('click', async () => {
     status('Extraction de l’image choisie…', null);
     const time = Number(el.timestamp.value);
     const frame = await frameAt(media, time, signal);
+    const quality = el['quality-max']?.checked ? 'max' : 'standard';
     const prediction = await estimateDepth(frame, signal, data => {
       if (data.type === 'fallback') status('Passage au moteur CPU pour cet appareil…', null);
       else if (data.event?.status === 'progress') {
         const progress = data.event.progress;
         status(`Téléchargement du modèle… ${Number.isFinite(progress) ? Math.round(progress) + ' %' : ''}`, Number.isFinite(progress) ? progress : null);
       } else status('Chargement du modèle et estimation de la profondeur…', null);
-    });
+    }, quality);
     // One image is inferred per effect: release the model before allocating the
     // splat renderer and encoder, particularly on devices with shared GPU memory.
     disposeDepth();
@@ -1102,6 +1137,7 @@ el.prepare.addEventListener('click', async () => {
       await effect.setEdgeCut(ratio);
     }
     applyEffectSettings(effect);
+    if (el['orbit-radius']) effect.orbitRadius = Number(el['orbit-radius'].value) / 100;
     effect.mode = 'v1'; mode = 'v1';
     effectTime = time;
     timings['Construction splats'] = effect.seconds;
@@ -1134,6 +1170,7 @@ el.generate.addEventListener('click', () => {
     timings['Export vidéo'] = result.seconds;
     resultURL = URL.createObjectURL(result.blob);
     el.result.src = resultURL;
+    el.result.play().catch(() => {});
     el.download.href = resultURL; el.download.download = `bullet-time${result.extension}`;
     el['result-wrap'].hidden = false;
     el['preview-wrap'].hidden = true;

@@ -93,7 +93,14 @@
 .bt-controls button, .bt-controls a { display: block; width: 100%; border-radius: 8px; padding: 12px 9px; font: inherit; font-size: 12px; cursor: pointer; text-align: center; margin-top: 10px; text-decoration: none; }
 .bt-primary { background: var(--accent); color: var(--bg); border: 1px solid var(--accent); }
 .bt-secondary { background: transparent; color: var(--text); border: 1px solid var(--border2); }
-button:disabled { opacity: .4; cursor: default; }
+button:disabled, select:disabled, input:disabled {
+  opacity: .30; cursor: not-allowed; filter: grayscale(1);
+}
+button:disabled, select:disabled {
+  background-image: repeating-linear-gradient(
+    -45deg, transparent, transparent 6px, rgba(255, 255, 255, .04) 6px, rgba(255, 255, 255, .04) 12px
+  );
+}
 .bt-note, .bt-feedback, .bt-footer { color: var(--muted); font-size: 11px; line-height: 1.7; }
 .bt-change { display: block; margin-top: 18px; text-decoration: underline; cursor: pointer; font-size: 11px; color: var(--muted); }
 .bt-change.disabled { pointer-events: none; opacity: .4; }

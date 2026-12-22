@@ -98,13 +98,23 @@ export async function createEffect(frame, prediction, signal) {
           bool front = layered && texture2D(nearestSurface, uvView).r > 0.5;
           if (front) sampleView = texture2D(foreground, uvView);
           if (sampleView.a < 0.02) {
-            // Close only small gaps using neighbours from this same moved view.
-            // No unmoved RGB layer or invented hidden geometry is composited.
-            for (int y = -2; y <= 2; y++) for (int x = -2; x <= 2; x++) {
-              vec2 at = uvView + vec2(float(x), float(y)) * texel;
-              vec4 neighbour = front ? texture2D(foreground, at) : texture2D(view, at);
-              if (neighbour.a > sampleView.a) sampleView = neighbour;
+            // Multi-ring weighted fill: closes wider gaps smoothly while keeping
+            // every already-opaque pixel 100% untouched (zero blur on fine detail).
+            vec3 accRgb = vec3(0.0);
+            float accW = 0.0;
+            for (int r = 1; r <= 6 && accW < 0.5; r++) {
+              float fr = float(r);
+              for (int y = -1; y <= 1; y++) for (int x = -1; x <= 1; x++) {
+                if (x == 0 && y == 0) continue;
+                vec2 at = uvView + vec2(float(x), float(y)) * fr * texel;
+                vec4 neighbour = front ? texture2D(foreground, at) : texture2D(view, at);
+                if (neighbour.a < 0.02) continue;
+                float w = neighbour.a / (fr * fr * (x * x + y * y == 2 ? 1.4142 : 1.0));
+                accRgb += (neighbour.rgb / max(neighbour.a, 0.001)) * w;
+                accW += w;
+              }
             }
+            if (accW > 0.0) sampleView = vec4(accRgb / accW, 1.0);
           }
           gl_FragColor = diagnostic ? vec4(vec3(1.0), sampleView.a >= 0.02 ? 1.0 : 0.0)
             : vec4(sampleView.rgb / max(sampleView.a, 0.001), 1.0);
@@ -142,7 +152,7 @@ export async function createEffect(frame, prediction, signal) {
           }
           if (isEdge) continue;
           center.copy(point(x, y));
-          const radius = .68;
+          const radius = .45;
           scale.set(2 * tangent * aspect * d / w * radius, 2 * tangent * d / h * radius, .001);
           // Orient patches on smooth surfaces, but don't tilt across occlusions.
           if (x > 0 && y > 0 && x < w - 1 && y < h - 1) {
@@ -164,28 +174,41 @@ export async function createEffect(frame, prediction, signal) {
     const settingsKey = () => JSON.stringify([effect.mode, effect.intensity, effect.trajectory, effect.pivot, effect.amplitude]);
     function configure(progress, multiplier) {
       const travel = Math.sin(Math.PI * progress) ** 2;
+      const isOrbit = effect.trajectory === 'orbit';
       const u = Number.isFinite(effect.pivot?.u) ? Math.max(.01, Math.min(.99, effect.pivot.u)) : .5;
       const v = Number.isFinite(effect.pivot?.v) ? Math.max(.01, Math.min(.99, effect.pivot.v)) : .5;
-      const pivotDepth = distances[Math.min(h - 1, Math.floor(v * h)) * w + Math.min(w - 1, Math.floor(u * w))];
+      let pivotDepth = distances[Math.min(h - 1, Math.floor(v * h)) * w + Math.min(w - 1, Math.floor(u * w))];
+      if (isOrbit) {
+        // Compute a fast sampled median depth so orbit never swings wildly on sky/outliers.
+        const step = Math.max(1, Math.floor(distances.length / 512));
+        const sample = [];
+        for (let i = 0; i < distances.length; i += step) sample.push(distances[i]);
+        sample.sort((a, b) => a - b);
+        const median = sample[sample.length >> 1] || pivotDepth;
+        pivotDepth = Math.max(median * 0.5, Math.min(median * 1.5, pivotDepth));
+      }
       const pivotWorld = new THREE.Vector3((2 * u - 1) * tangent * aspect * pivotDepth,
         (1 - 2 * v) * tangent * pivotDepth, -pivotDepth);
-      moveCamera(camera, pivotWorld, effect.trajectory, effect.intensity * multiplier * travel);
+      const orbitTravel = 0.5 - 0.5 * Math.cos(Math.PI * progress);
+      moveCamera(camera, pivotWorld, effect.trajectory, isOrbit ? orbitTravel : effect.intensity * multiplier * travel, effect.orbitRadius ?? 1);
       camera.zoom = 1; camera.updateProjectionMatrix(); camera.updateMatrixWorld();
       let cropZoom = 1;
-      const px = 2 * u - 1, py = 1 - 2 * v;
-      const cover = (edge, anchor, extent) => {
-        const ratio = (extent - anchor) / (edge - anchor);
-        if (ratio > 0 && Number.isFinite(ratio)) cropZoom = Math.max(cropZoom, ratio);
-      };
-      for (let y = 0; y < h; y++) {
-        cover(point(0, y).project(camera).x, px, -(1 - 1 / w));
-        cover(point(w - 1, y).project(camera).x, px, 1 - 1 / w);
+      if (!isOrbit) {
+        const px = 2 * u - 1, py = 1 - 2 * v;
+        const cover = (edge, anchor, extent) => {
+          const ratio = (extent - anchor) / (edge - anchor);
+          if (ratio > 0 && Number.isFinite(ratio)) cropZoom = Math.max(cropZoom, ratio);
+        };
+        for (let y = 0; y < h; y++) {
+          cover(point(0, y).project(camera).x, px, -(1 - 1 / w));
+          cover(point(w - 1, y).project(camera).x, px, 1 - 1 / w);
+        }
+        for (let x = 0; x < w; x++) {
+          cover(point(x, 0).project(camera).y, py, 1 - 1 / h);
+          cover(point(x, h - 1).project(camera).y, py, -(1 - 1 / h));
+        }
       }
-      for (let x = 0; x < w; x++) {
-        cover(point(x, 0).project(camera).y, py, 1 - 1 / h);
-        cover(point(x, h - 1).project(camera).y, py, -(1 - 1 / h));
-      }
-      const zoom = Math.max(1 + .025 * effect.intensity * multiplier * travel,
+      const zoom = isOrbit ? 1 : Math.max(1 + .025 * effect.intensity * multiplier * travel,
         (1 + .005 * effect.intensity * multiplier * travel) * cropZoom);
       anchorProjection(camera, zoom, u, v);
       const projectedPivot = pivotWorld.clone().project(camera);
@@ -232,14 +255,43 @@ export async function createEffect(frame, prediction, signal) {
       },
       async renderOrbit(yaw = 0, pitch = 0, dolly = 1) {
         if (disposed) throw new DOMException('Annulé', 'AbortError');
+        const isOrbit = effect.trajectory === 'orbit';
         const u = Number.isFinite(effect.pivot?.u) ? Math.max(.01, Math.min(.99, effect.pivot.u)) : .5;
         const v = Number.isFinite(effect.pivot?.v) ? Math.max(.01, Math.min(.99, effect.pivot.v)) : .5;
-        const pivotDepth = distances[Math.min(h - 1, Math.floor(v * h)) * w + Math.min(w - 1, Math.floor(u * w))];
+        let pivotDepth = distances[Math.min(h - 1, Math.floor(v * h)) * w + Math.min(w - 1, Math.floor(u * w))];
+        if (isOrbit) {
+          const step = Math.max(1, Math.floor(distances.length / 512));
+          const sample = [];
+          for (let i = 0; i < distances.length; i += step) sample.push(distances[i]);
+          sample.sort((a, b) => a - b);
+          const median = sample[sample.length >> 1] || pivotDepth;
+          pivotDepth = Math.max(median * 0.5, Math.min(median * 1.5, pivotDepth));
+        }
         const pivotWorld = new THREE.Vector3(
           (2 * u - 1) * tangent * aspect * pivotDepth,
           (1 - 2 * v) * tangent * pivotDepth,
           -pivotDepth,
         );
+        // Draw the selected camera trajectory + pivot marker in 3D space.
+        const trajPoints = [];
+        const tempCam = new THREE.PerspectiveCamera();
+        const samples = isOrbit ? 96 : 48;
+        for (let i = 0; i <= samples; i++) {
+          const p = i / samples;
+          const amount = isOrbit ? (0.5 - 0.5 * Math.cos(Math.PI * p)) : (effect.intensity * Math.sin(Math.PI * p) ** 2);
+          moveCamera(tempCam, pivotWorld, effect.trajectory, amount, effect.orbitRadius ?? 1);
+          trajPoints.push(tempCam.position.clone());
+        }
+        const curve = new THREE.CatmullRomCurve3(trajPoints);
+        const trajGeo = new THREE.TubeGeometry(curve, isOrbit ? 96 : 48, pivotDepth * 0.008, 8, isOrbit);
+        const trajMat = new THREE.MeshBasicMaterial({ color: 0x5ec4f7, depthTest: false });
+        const trajLine = new THREE.Mesh(trajGeo, trajMat);
+        trajLine.renderOrder = 999;
+        const pivotGeo = new THREE.SphereGeometry(pivotDepth * 0.018, 12, 12);
+        const pivotMat = new THREE.MeshBasicMaterial({ color: 0xffffff, depthTest: false });
+        const pivotDot = new THREE.Mesh(pivotGeo, pivotMat);
+        pivotDot.position.copy(pivotWorld);
+        pivotDot.renderOrder = 1000;
         const offset = new THREE.Vector3(0, 0, pivotDepth * dolly);
         offset.applyAxisAngle(new THREE.Vector3(1, 0, 0), pitch);
         offset.applyAxisAngle(new THREE.Vector3(0, 1, 0), yaw);
@@ -254,6 +306,13 @@ export async function createEffect(frame, prediction, signal) {
         await drawView();
         renderer.setRenderTarget(null);
         renderer.render(resolveScene, resolveCamera);
+        const overlayScene = new THREE.Scene();
+        overlayScene.add(trajLine, pivotDot);
+        renderer.autoClear = false;
+        renderer.clearDepth();
+        renderer.render(overlayScene, camera);
+        renderer.autoClear = true;
+        trajGeo.dispose(); trajMat.dispose(); pivotGeo.dispose(); pivotMat.dispose();
         ctx.clearRect(0, 0, output.width, output.height);
         ctx.drawImage(renderer.domElement, 0, 0, output.width, output.height);
         return output;

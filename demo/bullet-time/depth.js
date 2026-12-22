@@ -3,11 +3,11 @@ let active = false;
 
 export function disposeDepth() { worker?.terminate(); worker = null; }
 
-export async function estimateDepth(canvas, signal, onProgress) {
+export async function estimateDepth(canvas, signal, onProgress, quality = 'standard') {
   signal.throwIfAborted();
   if (active) throw new Error('Une estimation de profondeur est déjà en cours.');
   active = true;
-  const scale = Math.min(1, 384 / Math.max(canvas.width, canvas.height));
+  const scale = Math.min(1, 518 / Math.max(canvas.width, canvas.height));
   const grid = document.createElement('canvas');
   grid.width = Math.max(2, Math.round(canvas.width * scale));
   grid.height = Math.max(2, Math.round(canvas.height * scale));
@@ -30,7 +30,8 @@ export async function estimateDepth(canvas, signal, onProgress) {
         else if (data.type === 'error') { finish(reject, new Error(data.message)); disposeDepth(); }
         else onProgress(data);
       };
-      worker.postMessage({ pixels: pixels.data.buffer, width: grid.width, height: grid.height }, [pixels.data.buffer]);
+      const model = quality === 'max' ? 'onnx-community/depth-anything-v2-base' : 'onnx-community/depth-anything-v2-small';
+      worker.postMessage({ pixels: pixels.data.buffer, width: grid.width, height: grid.height, model }, [pixels.data.buffer]);
     });
     signal.throwIfAborted();
     return { ...result, grid };

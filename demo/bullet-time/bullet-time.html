@@ -82,9 +82,16 @@
               <option value="lateral" selected>Latéral</option>
               <option value="arc">Petit arc</option>
               <option value="dolly">Approche diagonale</option>
+              <option value="orbit">Tour complet (expérimental)</option>
             </select>
             <label for="intensity">Intensité <output id="intensity-label" for="intensity">35 %</output></label>
             <input id="intensity" type="range" min="0" max="100" value="35" disabled />
+            <div id="orbit-radius-wrap" hidden>
+              <label for="orbit-radius">Rayon du cercle <output id="orbit-radius-label" for="orbit-radius">1,00×</output></label>
+              <input id="orbit-radius" type="range" min="30" max="180" value="100" step="5" />
+            </div>
+            <label for="duration">Durée <output id="duration-label" for="duration">2,0 s</output></label>
+            <input id="duration" type="range" min="1" max="5" value="2" step="0.5" disabled />
             <p class="bt-pivot-label">Cible <output id="pivot-label" data-u="0.5" data-v="0.5">Centre</output></p>
             <div class="bt-button-row">
               <button id="pivot-pick" type="button" class="bt-secondary" title="Point autour duquel la caméra pivote (sélectionnable sur l’image)." disabled>Choisir le sujet</button>
@@ -93,6 +100,7 @@
           </div>
           <label for="edge-cut" title="Filtre les pixels étirés (flying pixels) sur les sauts de profondeur : plus le % est élevé, plus les bords sont coupés.">Coupure des bords <output id="edge-cut-label" for="edge-cut">50 %</output></label>
           <input id="edge-cut" type="range" min="0" max="100" value="50" step="5" title="Filtre les pixels étirés (flying pixels) sur les sauts de profondeur : plus le % est élevé, plus les bords sont coupés." disabled />
+          <label class="bt-hq-toggle" title="Utilise Depth Anything V2 Base (~100 Mo) au lieu de Small (~25 Mo) — plus précis, téléchargement initial plus lourd."><input id="quality-max" type="checkbox" /> <span>Qualité max (base · ~100 Mo)</span></label>
           <div class="bt-action-group">
             <button id="prepare" type="button" class="bt-primary" title="Estime la profondeur (Depth Anything V2) et construit l’aperçu 3D." disabled>Voir l’effet</button>
             <button id="generate" type="button" class="bt-primary" title="Encode la vidéo finale en local avec 2 s de bullet time insérées (WebCodecs)." disabled>Générer la vidéo</button>
@@ -155,7 +163,7 @@
         </div>
       </aside>
     </section>
-    <footer class="bt-footer">RGB + profondeur → splats de surface → vidéo. Une parallaxe courte à partir d’une seule image.</footer>
+    <footer class="bt-footer">RGB + profondeur → splats de surface → vidéo. Modèles ONNX (à la demande) : Depth Anything V2 Small (~25 Mo), Base (~100 Mo) · SlimSAM (~15 Mo).</footer>
   </main>
   <script type="module" src="app.js" onerror="document.getElementById('error').textContent='Impossible de charger la démo. Vérifie ta connexion et l’accès aux dépendances publiques.'"></script>
 </body>

@@ -3,33 +3,39 @@ import { pipeline, RawImage, env } from 'https://cdn.jsdelivr.net/npm/@huggingfa
 env.allowLocalModels = false;
 // Works without cross-origin isolation, including GitHub Pages.
 env.backends.onnx.wasm.numThreads = 1;
-const MODEL = 'onnx-community/depth-anything-v2-small';
+const DEFAULT_MODEL = 'onnx-community/depth-anything-v2-small';
+let currentModel = null;
 let estimator;
 let backend;
 
-async function load(device) {
+async function load(device, modelId) {
   const start = performance.now();
-  const result = await pipeline('depth-estimation', MODEL, {
+  const result = await pipeline('depth-estimation', modelId, {
     device, dtype: device === 'webgpu' ? 'fp32' : 'q8',
     progress_callback: event => self.postMessage({ type: 'progress', event }),
   });
   backend = device;
+  currentModel = modelId;
   return { estimator: result, seconds: (performance.now() - start) / 1000 };
 }
 
-self.onmessage = async ({ data: { pixels, width, height } }) => {
+self.onmessage = async ({ data: { pixels, width, height, model } }) => {
   try {
+    const modelId = model || DEFAULT_MODEL;
+    if (estimator && currentModel !== modelId) {
+      await estimator.dispose(); estimator = null; currentModel = null;
+    }
     let loadSeconds = 0;
     if (!estimator) {
       let gpu = false;
       try { gpu = !!(await navigator.gpu?.requestAdapter()); } catch {}
       try {
-        const loaded = await load(gpu ? 'webgpu' : 'wasm');
+        const loaded = await load(gpu ? 'webgpu' : 'wasm', modelId);
         estimator = loaded.estimator; loadSeconds = loaded.seconds;
       } catch (error) {
         if (!gpu) throw error;
         self.postMessage({ type: 'fallback' });
-        const loaded = await load('wasm');
+        const loaded = await load('wasm', modelId);
         estimator = loaded.estimator; loadSeconds = loaded.seconds;
       }
     }

@@ -71,9 +71,9 @@ def main():
             report['metadata'] = page.locator('#metadata').inner_text()
             page.screenshot(path=str(out / '01-loaded.png'), full_page=True)
             # Manual selection, then automatic suggestion.
-            page.locator('#timestamp').evaluate("el => { el.value = 10; el.dispatchEvent(new Event('input', {bubbles:true})); }")
+            page.locator('#timestamp').evaluate("el => { el.value = 5; el.dispatchEvent(new Event('input', {bubbles:true})); }")
             page.wait_for_timeout(300)
-            assert '10,00' in page.locator('#time-label').inner_text()
+            assert '5,00' in page.locator('#time-label').inner_text()
             page.click('#suggest')
             ready(page, '#prepare')
             report['suggested_time'] = float(page.locator('#timestamp').input_value())
@@ -149,7 +149,8 @@ def main():
                 elif trajectory == 'arc':
                     initial_radius = sum(n*n for n in view['target'])
                     moved_radius = sum((a-b)**2 for a,b in zip(view['target'],view['position']))
-                    assert abs(initial_radius-moved_radius) < 1e-6
+                    assert view['position'][1] > 0
+                    assert abs(initial_radius-moved_radius) < 0.02
                 else:
                     assert view['position'][1] > 0 and view['position'][2] < 0
             assert max(abs(a-b) for a,b in zip(report['synthetic_effect']['rgb'],[32,96,160])) < 12

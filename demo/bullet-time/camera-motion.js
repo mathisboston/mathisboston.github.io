@@ -4,9 +4,15 @@ const vertical = new THREE.Vector3(0, 1, 0);
 
 // Start with the source camera at the origin, looking down -Z. Rotate only as
 // much as needed to keep the chosen source ray aimed at the same scene point.
-export function moveCamera(camera, pivot, trajectory, amount) {
+export function moveCamera(camera, pivot, trajectory, amount, orbitRadius = 1) {
   const depth = -pivot.z;
-  if (trajectory === 'arc') {
+  if (trajectory === 'orbit') {
+    const angle = Math.PI * 2 * amount;
+    const r = 1 + (orbitRadius - 1) * Math.sin(Math.PI * amount);
+    camera.position.copy(pivot).add(pivot.clone().negate().multiplyScalar(r).applyAxisAngle(vertical, angle));
+    camera.quaternion.setFromAxisAngle(vertical, angle);
+    return;
+  } else if (trajectory === 'arc') {
     const angle = .12 * amount;
     camera.position.copy(pivot).add(pivot.clone().negate().applyAxisAngle(vertical, angle));
     camera.position.y += depth * .025 * Math.abs(amount);
