@@ -52,7 +52,7 @@ export async function createEffect(frame, prediction, signal) {
   const camera = new THREE.PerspectiveCamera(fov, aspect, .1, 10);
   const output = document.createElement('canvas');
   output.width = frame.width; output.height = frame.height;
-  const ctx = output.getContext('2d');
+  const ctx = output.getContext('2d', { willReadFrequently: true });
   const dispose = () => {
     if (disposed) return;
     disposed = true;
@@ -129,24 +129,35 @@ export async function createEffect(frame, prediction, signal) {
       return new THREE.Vector3(((x + .5) / w * 2 - 1) * tangent * aspect * d,
         (1 - (y + .5) / h * 2) * tangent * d, -d);
     };
-    mesh = new SplatMesh({ maxSplats: w * h, lod: false, constructSplats: splats => {
-      for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
-        const i = y * w + x, d = distances[i];
-        const edge = refinement.edgeMask[i] !== 0;
-        center.copy(point(x, y));
-        const radius = edge ? .35 : .45;
-        scale.set(2 * tangent * aspect * d / w * radius, 2 * tangent * d / h * radius, .001);
-        // Orient patches on smooth surfaces, but don't tilt across occlusions.
-        if (!edge && x > 0 && y > 0 && x < w - 1 && y < h - 1) {
-          normal.crossVectors(point(x + 1, y).sub(point(x - 1, y)), point(x, y - 1).sub(point(x, y + 1))).normalize();
-          quaternion.setFromUnitVectors(axis, normal);
-        } else quaternion.identity();
-        // Spark stores display RGB in its splat buffer (same convention as capture).
-        color.setRGB(rgba[i * 4] / 255, rgba[i * 4 + 1] / 255, rgba[i * 4 + 2] / 255);
-        splats.pushSplat(center, scale, quaternion, 1, color);
-      }
-    } });
-    await mesh.initialized;
+    async function buildBaseMesh(edgeCutRatio = 0.15) {
+      const next = new SplatMesh({ maxSplats: w * h, lod: false, constructSplats: splats => {
+        for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+          const i = y * w + x, d = distances[i];
+          let isEdge = false;
+          if (edgeCutRatio < 0.5) {
+            if (x > 0 && Math.abs(d - distances[i - 1]) / Math.max(d, distances[i - 1]) > edgeCutRatio) isEdge = true;
+            else if (x + 1 < w && Math.abs(d - distances[i + 1]) / Math.max(d, distances[i + 1]) > edgeCutRatio) isEdge = true;
+            else if (y > 0 && Math.abs(d - distances[i - w]) / Math.max(d, distances[i - w]) > edgeCutRatio) isEdge = true;
+            else if (y + 1 < h && Math.abs(d - distances[i + w]) / Math.max(d, distances[i + w]) > edgeCutRatio) isEdge = true;
+          }
+          if (isEdge) continue;
+          center.copy(point(x, y));
+          const radius = .68;
+          scale.set(2 * tangent * aspect * d / w * radius, 2 * tangent * d / h * radius, .001);
+          // Orient patches on smooth surfaces, but don't tilt across occlusions.
+          if (x > 0 && y > 0 && x < w - 1 && y < h - 1) {
+            normal.crossVectors(point(x + 1, y).sub(point(x - 1, y)), point(x, y - 1).sub(point(x, y + 1))).normalize();
+            quaternion.setFromUnitVectors(axis, normal);
+          } else quaternion.identity();
+          // Spark stores display RGB in its splat buffer (same convention as capture).
+          color.setRGB(rgba[i * 4] / 255, rgba[i * 4 + 1] / 255, rgba[i * 4 + 2] / 255);
+          splats.pushSplat(center, scale, quaternion, 1, color);
+        }
+      } });
+      await next.initialized;
+      return next;
+    }
+    mesh = await buildBaseMesh(0.15);
     signal.throwIfAborted();
     scene.add(mesh);
     let validatedKey = null;
@@ -210,6 +221,43 @@ export async function createEffect(frame, prediction, signal) {
       seconds: (performance.now() - start) / 1000,
       refinementSeconds: refinement.seconds,
       count: w * h,
+      async setEdgeCut(ratio) {
+        if (disposed) return;
+        const replacement = await buildBaseMesh(ratio);
+        if (disposed) { replacement.dispose(); return; }
+        scene.remove(mesh);
+        mesh.dispose();
+        mesh = replacement;
+        scene.add(mesh);
+      },
+      async renderOrbit(yaw = 0, pitch = 0, dolly = 1) {
+        if (disposed) throw new DOMException('Annulé', 'AbortError');
+        const u = Number.isFinite(effect.pivot?.u) ? Math.max(.01, Math.min(.99, effect.pivot.u)) : .5;
+        const v = Number.isFinite(effect.pivot?.v) ? Math.max(.01, Math.min(.99, effect.pivot.v)) : .5;
+        const pivotDepth = distances[Math.min(h - 1, Math.floor(v * h)) * w + Math.min(w - 1, Math.floor(u * w))];
+        const pivotWorld = new THREE.Vector3(
+          (2 * u - 1) * tangent * aspect * pivotDepth,
+          (1 - 2 * v) * tangent * pivotDepth,
+          -pivotDepth,
+        );
+        const offset = new THREE.Vector3(0, 0, pivotDepth * dolly);
+        offset.applyAxisAngle(new THREE.Vector3(1, 0, 0), pitch);
+        offset.applyAxisAngle(new THREE.Vector3(0, 1, 0), yaw);
+        camera.position.copy(pivotWorld).add(offset);
+        camera.quaternion.setFromUnitVectors(
+          new THREE.Vector3(0, 0, -1),
+          pivotWorld.clone().sub(camera.position).normalize(),
+        );
+        camera.zoom = 1;
+        camera.updateProjectionMatrix();
+        camera.updateMatrixWorld();
+        await drawView();
+        renderer.setRenderTarget(null);
+        renderer.render(resolveScene, resolveCamera);
+        ctx.clearRect(0, 0, output.width, output.height);
+        ctx.drawImage(renderer.domElement, 0, 0, output.width, output.height);
+        return output;
+      },
       async autoMask(pivot, signal, onProgress) {
         const result = await layerClient.autoMask({ depth: distances, width: w, height: h, pivot }, signal, onProgress);
         effect.maskSeconds = result.seconds;
@@ -240,7 +288,7 @@ export async function createEffect(frame, prediction, signal) {
                 (1 - (y + .5) / h * 2) * tangent * depth, -depth);
               const edge = foreground && (x === 0 || y === 0 || x === w - 1 || y === h - 1 ||
                 !mask[i - 1] || !mask[i + 1] || !mask[i - w] || !mask[i + w]);
-              const radius = edge ? .35 : .45;
+              const radius = edge ? .42 : .55;
               scale.set(2 * tangent * aspect * depth / w * radius, 2 * tangent * depth / h * radius, .001);
               quaternion.identity();
               color.setRGB(pixels[i * 4] / 255, pixels[i * 4 + 1] / 255, pixels[i * 4 + 2] / 255);
@@ -299,7 +347,7 @@ export async function createEffect(frame, prediction, signal) {
           for (let n = 0; n < 60; n++) {
             signal.throwIfAborted();
             const zoom = configure(n / 59, candidate); maxZoom = Math.max(maxZoom, zoom);
-            if (zoom > 1.25) { good = false; break; }
+            if (zoom > 1.40) { good = false; break; }
             await drawView(); signal.throwIfAborted();
             // Diagnose uncovered regions after the same tiny-gap treatment as export.
             resolveMaterial.uniforms.diagnostic.value = true;

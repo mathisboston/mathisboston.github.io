@@ -7,9 +7,11 @@ const vertical = new THREE.Vector3(0, 1, 0);
 export function moveCamera(camera, pivot, trajectory, amount) {
   const depth = -pivot.z;
   if (trajectory === 'arc') {
-    camera.position.copy(pivot).add(pivot.clone().negate().applyAxisAngle(vertical, .11 * amount));
+    const angle = .12 * amount;
+    camera.position.copy(pivot).add(pivot.clone().negate().applyAxisAngle(vertical, angle));
+    camera.position.y += depth * .025 * Math.abs(amount);
   } else if (trajectory === 'dolly') {
-    camera.position.set(depth * .05 * amount, depth * .025 * amount, -depth * .10 * amount);
+    camera.position.set(depth * .02 * amount, depth * .015 * amount, -depth * .14 * amount);
   } else {
     camera.position.set(depth * .09 * amount, 0, 0);
   }

@@ -1,5 +1,6 @@
 import { openVideo, frameAt, suggestMoment, exportVideo } from './media.js';
 import { estimateDepth, disposeDepth } from './depth.js';
+import { encodeSamImage, segmentSamPoints, disposeSam } from './sam.js';
 import { createEffect, checkRendering } from './effect.js';
 
 const el = Object.fromEntries([...document.querySelectorAll('[id]')].map(node => [node.id, node]));
@@ -13,6 +14,7 @@ let effectUpdateRevision = 0;
 let mode = 'v1', v2Ready = false, maskEditorOpen = false, maskHasSubject = false;
 let maskBaseline = null, maskData = null, maskImage = null, maskWidth = 0, maskHeight = 0;
 let maskStrokes = [], activeStroke = null, maskContext = null;
+let samPoints = [], samLabels = [];
 let motionController = null, motionPending = false;
 const timings = {};
 const seconds = n => `${n.toFixed(2).replace('.', ',')} s`;
@@ -31,10 +33,12 @@ function controls() {
   for (const id of ['suggest', 'prepare']) el[id].disabled = busy || motionPending || !media || picking || pivotPending || maskEditorOpen;
   for (const id of ['intensity', 'trajectory']) el[id].disabled = busy || !media || picking || pivotPending || maskEditorOpen;
   el.generate.disabled = busy || motionPending || !effect || picking || pivotPending || maskEditorOpen;
+  if (el['edge-cut']) el['edge-cut'].disabled = busy || motionPending || !effect || picking || pivotPending || maskEditorOpen;
+  if (el['explore-3d']) el['explore-3d'].disabled = busy || motionPending || !effect || picking || pivotPending || maskEditorOpen;
   el.replay.disabled = busy || motionPending || !effect || picking || pivotPending || maskEditorOpen;
-  el['pivot-pick'].disabled = busy || motionPending || !effect || pivotPending || maskEditorOpen;
+  el['pivot-pick'].disabled = busy || motionPending || !media || pivotPending || maskEditorOpen;
   el['pivot-pick'].textContent = picking ? 'Annuler le choix' : 'Choisir le sujet';
-  el['pivot-reset'].disabled = busy || motionPending || !effect || pivotPending || maskEditorOpen;
+  el['pivot-reset'].disabled = busy || motionPending || !media || pivotPending || maskEditorOpen;
   el['pivot-overlay'].hidden = !picking;
   el['pivot-overlay'].disabled = busy || !picking || pivotPending;
   el['pivot-instructions'].hidden = !picking;
@@ -60,8 +64,12 @@ function controls() {
   el['v2-v1'].disabled = busy || motionPending || !effect;
   el['v2-fallback'].hidden = !v2Ready || !el['v2-fallback'].textContent;
   el.download.hidden = busy || !resultURL;
+  const changeLabel = document.querySelector('.bt-change');
+  if (changeLabel) changeLabel.hidden = !media;
   // A new file or drop cancels and cleans up the current operation.
   el['drop-zone'].setAttribute('aria-busy', String(busy));
+  const stage = document.querySelector('.bt-stage');
+  if (stage) stage.setAttribute('aria-busy', String(busy || motionPending));
 }
 
 function showTimings() {
@@ -254,7 +262,50 @@ function paintDisc(mask, x, y, radius, add) {
   }
 }
 
+function computeMagicClickIndices(point, add) {
+  const sx = Math.max(0, Math.min(maskWidth - 1, Math.round(point.x)));
+  const sy = Math.max(0, Math.min(maskHeight - 1, Math.round(point.y)));
+  const sample = document.createElement('canvas');
+  sample.width = maskWidth;
+  sample.height = maskHeight;
+  const ctx = sample.getContext('2d', { willReadFrequently: true });
+  ctx.drawImage(el.preview, 0, 0, maskWidth, maskHeight);
+  const rgba = ctx.getImageData(0, 0, maskWidth, maskHeight).data;
+  const seedOffset = (sy * maskWidth + sx) * 4;
+  const sr = rgba[seedOffset], sg = rgba[seedOffset + 1], sb = rgba[seedOffset + 2];
+  const visited = new Uint8Array(maskWidth * maskHeight);
+  const stack = [sy * maskWidth + sx];
+  visited[sy * maskWidth + sx] = 1;
+  const indices = [];
+  const colorTol = (add ? 42 : 68) ** 2;
+  const maxPixels = Math.floor(maskWidth * maskHeight * 0.45);
+  let x0 = sx, x1 = sx, y0 = sy, y1 = sy;
+  while (stack.length && indices.length < maxPixels) {
+    const idx = stack.pop();
+    const o = idx * 4;
+    const dr = rgba[o] - sr, dg = rgba[o + 1] - sg, db = rgba[o + 2] - sb;
+    if (dr * dr + dg * dg + db * db > colorTol) continue;
+    indices.push(idx);
+    const x = idx % maskWidth;
+    const y = (idx - x) / maskWidth;
+    if (x < x0) x0 = x;
+    if (x > x1) x1 = x;
+    if (y < y0) y0 = y;
+    if (y > y1) y1 = y;
+    if (x > 0 && !visited[idx - 1]) { visited[idx - 1] = 1; stack.push(idx - 1); }
+    if (x + 1 < maskWidth && !visited[idx + 1]) { visited[idx + 1] = 1; stack.push(idx + 1); }
+    if (y > 0 && !visited[idx - maskWidth]) { visited[idx - maskWidth] = 1; stack.push(idx - maskWidth); }
+    if (y + 1 < maskHeight && !visited[idx + maskWidth]) { visited[idx + maskWidth] = 1; stack.push(idx + maskWidth); }
+  }
+  return { type: 'click', add, indices, dirty: { x0, x1, y0, y1 } };
+}
+
 function applyStroke(mask, stroke) {
+  if (stroke.type === 'click') {
+    const value = stroke.add ? 1 : 0;
+    for (let i = 0; i < stroke.indices.length; i++) mask[stroke.indices[i]] = value;
+    return stroke.dirty;
+  }
   const minX = Math.min(...stroke.points.map(point => point.x));
   const maxX = Math.max(...stroke.points.map(point => point.x));
   const minY = Math.min(...stroke.points.map(point => point.y));
@@ -540,14 +591,23 @@ function contentPoint(clientX, clientY) {
 }
 
 async function enterPicking() {
-  if (!effect || busy || picking) return;
+  if (!media || busy || picking) return;
   effectUpdateRevision++;
   await runTask(async signal => {
     const currentEffect = effect;
-    const original = await currentEffect.render(0);
-    signal.throwIfAborted();
-    if (currentEffect !== effect) return;
-    el.preview.getContext('2d').drawImage(original, 0, 0);
+    if (currentEffect) {
+      const original = await currentEffect.render(0);
+      signal.throwIfAborted();
+      if (currentEffect !== effect) return;
+      el.preview.getContext('2d').drawImage(original, 0, 0);
+    } else {
+      const time = Number(el.timestamp.value);
+      const frame = await frameAt(media, time, signal);
+      signal.throwIfAborted();
+      el.preview.width = media.width;
+      el.preview.height = media.height;
+      el.preview.getContext('2d').drawImage(frame, 0, 0, media.width, media.height);
+    }
     clearResult();
     el['preview-wrap'].hidden = false;
     el['source-wrap'].hidden = true;
@@ -565,12 +625,29 @@ async function cancelPicking() {
   picking = false;
   controls();
   el['pivot-pick'].focus();
-  status('Choix annulé. L’aperçu précédent reprend.');
-  await playPreview();
+  if (effect) {
+    status('Choix annulé. L’aperçu précédent reprend.');
+    await playPreview();
+  } else {
+    el['preview-wrap'].hidden = true;
+    el['source-wrap'].hidden = false;
+    status('Choix annulé.');
+  }
 }
 
 async function choosePivot(nextPivot) {
-  if (!picking || busy || pivotPending || !effect) return;
+  if (!picking || busy || pivotPending || !media) return;
+  if (!effect) {
+    pivot = { u: nextPivot.u, v: nextPivot.v };
+    updatePivotLabel();
+    picking = false;
+    el['preview-wrap'].hidden = true;
+    el['source-wrap'].hidden = false;
+    controls();
+    el['pivot-pick'].focus();
+    status('Sujet choisi. Clique sur « Voir l’effet » pour générer l’aperçu autour de ce point.');
+    return;
+  }
   const previous = pivot;
   resetV2State();
   pivot = { u: nextPivot.u, v: nextPivot.v };
@@ -597,9 +674,21 @@ async function choosePivot(nextPivot) {
 }
 
 async function fitPivotToCenter() {
-  if (!effect || busy || pivotPending) return;
+  if (!media || busy || pivotPending) return;
   if (!picking && pivot.u === .5 && pivot.v === .5) {
     status('Le centre de l’image est déjà sélectionné.');
+    return;
+  }
+  if (!effect) {
+    pivot = { u: .5, v: .5 };
+    updatePivotLabel();
+    if (picking) {
+      picking = false;
+      el['preview-wrap'].hidden = true;
+      el['source-wrap'].hidden = false;
+    }
+    controls();
+    status('Centre du mouvement replacé au milieu.');
     return;
   }
   const previous = pivot;
@@ -662,6 +751,7 @@ async function loadFile(file) {
   sourceURL = null; el.source.removeAttribute('src'); el.source.load();
   el['preview-wrap'].hidden = el['source-wrap'].hidden = true;
   el['drop-zone'].hidden = false;
+  if (el['load-sample']) el['load-sample'].hidden = false;
   for (const key of Object.keys(timings)) delete timings[key];
   await runTask(async signal => {
     status('Vérification de la vidéo et des capacités de ton navigateur…', null);
@@ -674,7 +764,9 @@ async function loadFile(file) {
     el.timestamp.value = Math.floor(media.duration / 2 * 30) / 30;
     el.source.addEventListener('loadedmetadata', seekSelection, { once: true });
     updateTimeLabel();
-    el['drop-zone'].hidden = true; el['source-wrap'].hidden = false;
+    el['drop-zone'].hidden = true;
+    if (el['load-sample']) el['load-sample'].hidden = true;
+    el['source-wrap'].hidden = false;
     status('Choisis ton instant, ou laisse la démo en suggérer un.');
   });
 }
@@ -701,6 +793,23 @@ async function changeSelection(time) {
 }
 
 el.file.addEventListener('change', () => { const file = el.file.files[0]; el.file.value = ''; loadFile(file); });
+if (el['load-sample']) el['load-sample'].addEventListener('click', async () => {
+  el['load-sample'].disabled = true;
+  el.error.textContent = '';
+  status('Chargement de la vidéo d’exemple…', null);
+  try {
+    const response = await fetch('sample-backflip.mp4');
+    if (!response.ok) throw new Error(`HTTP ${response.status}`);
+    const blob = await response.blob();
+    await loadFile(new File([blob], 'sample-backflip.mp4', { type: 'video/mp4' }));
+    if (media && !busy) el.suggest.click();
+  } catch (error) {
+    el.error.textContent = `Impossible de charger la vidéo d’exemple (${error.message}).`;
+    status('Réessaie ou choisis une vidéo locale.');
+  } finally {
+    el['load-sample'].disabled = false;
+  }
+});
 for (const name of ['dragenter', 'dragover']) el['drop-zone'].addEventListener(name, event => {
   event.preventDefault(); el['drop-zone'].classList.add('dragging');
 });
@@ -739,6 +848,30 @@ el['v2-v1'].addEventListener('click', switchToV1);
 el['mask-size'].addEventListener('input', () => {
   el['mask-size-label'].value = `${el['mask-size'].value} %`;
 });
+let maskToolMode = 'zone', maskToolAction = 'add';
+function syncMaskTool() {
+  const value = maskToolMode === 'zone'
+    ? (maskToolAction === 'add' ? 'click-add' : 'click-remove')
+    : maskToolAction;
+  el['mask-brush'].value = value;
+  document.querySelectorAll('.bt-seg-btn[data-mode]').forEach(btn => {
+    const active = btn.dataset.mode === maskToolMode;
+    btn.classList.toggle('active', active);
+    btn.setAttribute('aria-pressed', String(active));
+  });
+  document.querySelectorAll('.bt-seg-btn[data-action]').forEach(btn => {
+    const active = btn.dataset.action === maskToolAction;
+    btn.classList.toggle('active', active);
+    btn.setAttribute('aria-pressed', String(active));
+  });
+  if (el['mask-size-wrap']) el['mask-size-wrap'].hidden = maskToolMode === 'zone';
+}
+document.querySelectorAll('.bt-seg-btn[data-mode]').forEach(btn => {
+  btn.addEventListener('click', () => { maskToolMode = btn.dataset.mode; syncMaskTool(); });
+});
+document.querySelectorAll('.bt-seg-btn[data-action]').forEach(btn => {
+  btn.addEventListener('click', () => { maskToolAction = btn.dataset.action; syncMaskTool(); });
+});
 el['mask-undo'].addEventListener('click', () => {
   if (!maskEditorOpen || busy || !maskStrokes.length) return;
   if (activeStroke) finishMaskStroke();
@@ -758,7 +891,45 @@ el['mask-overlay'].addEventListener('pointerdown', event => {
   const point = maskPoint(event.clientX, event.clientY);
   if (!point) return;
   event.preventDefault();
-  activeStroke = { add: el['mask-brush'].value === 'add', radius: brushRadius(), points: [point] };
+  const modeBrush = el['mask-brush'].value;
+  if (modeBrush === 'click-add' || modeBrush === 'click-remove') {
+    const isAdd = modeBrush === 'click-add';
+    const sx = Math.round(point.x * el.preview.width / maskWidth);
+    const sy = Math.round(point.y * el.preview.height / maskHeight);
+    status('Segmentation SlimSAM…', null);
+    el['mask-overlay'].style.pointerEvents = 'none';
+    (async () => {
+      try {
+        await encodeSamImage(el.preview, `${effectTime}`, data => {
+          if (data.type === 'fallback') status('SlimSAM : passage au moteur CPU…', null);
+          else if (data.event?.status === 'progress' && Number.isFinite(data.event.progress)) {
+            status(`Téléchargement SlimSAM… ${Math.round(data.event.progress)} %`, data.event.progress);
+          }
+        });
+        samPoints.push([sx, sy]);
+        samLabels.push(isAdd ? 1 : 0);
+        const samMask = await segmentSamPoints(samPoints, samLabels, maskWidth, maskHeight);
+        maskData.set(samMask);
+        maskBaseline = samMask.slice();
+        maskStrokes = [];
+        redrawMaskOverlay();
+        maskStatus();
+        status(isAdd ? 'Sujet mis à jour avec SlimSAM (+).' : 'Sujet mis à jour avec SlimSAM (−).');
+      } catch (err) {
+        const stroke = computeMagicClickIndices(point, isAdd);
+        if (stroke.indices.length) {
+          maskStrokes.push(stroke);
+          redrawMaskOverlay(applyStroke(maskData, stroke));
+          maskStatus();
+        }
+        status(`SlimSAM indisponible (${err.message}), repli sur le clic couleur.`);
+      } finally {
+        el['mask-overlay'].style.pointerEvents = 'auto';
+      }
+    })();
+    return;
+  }
+  activeStroke = { add: modeBrush === 'add', radius: brushRadius(), points: [point] };
   redrawMaskOverlay(applyStroke(maskData, activeStroke));
   el['mask-overlay'].setPointerCapture(event.pointerId);
 });
@@ -801,7 +972,98 @@ document.addEventListener('keydown', event => {
   }
 });
 el.cancel.addEventListener('click', cancelWork);
-el.replay.addEventListener('click', () => { if (!picking) playPreview(); });
+el.replay.addEventListener('click', () => { if (!picking) { if (exploring3d) exitExplore3d(); playPreview(); } });
+if (el['edge-cut']) {
+  el['edge-cut'].addEventListener('input', () => {
+    el['edge-cut-label'].value = `${el['edge-cut'].value} %`;
+  });
+  el['edge-cut'].addEventListener('change', async () => {
+    if (!effect || busy) return;
+    const pct = Number(el['edge-cut'].value);
+    const ratio = pct <= 0 ? 1 : Math.max(0.02, 0.30 * (1 - pct / 100));
+    status('Mise à jour des bords…', null);
+    try {
+      await effect.setEdgeCut(ratio);
+      status(exploring3d ? 'Mode 3D libre : glisse pour orbiter (±18°), molette pour zoomer.' : 'Bords mis à jour.');
+      if (exploring3d) renderOrbitFrame();
+      else playPreview();
+    } catch (err) {
+      el.error.textContent = err.message;
+    }
+  });
+}
+let exploring3d = false, orbitYaw = 0, orbitPitch = 0, orbitDolly = 1, orbitDragging = false, orbitLastX = 0, orbitLastY = 0;
+function renderOrbitFrame() {
+  if (!exploring3d || !effect || busy) return;
+  effect.renderOrbit(orbitYaw, orbitPitch, orbitDolly).then(canvas => {
+    if (!exploring3d) return;
+    const ctx = el.preview.getContext('2d');
+    ctx.clearRect(0, 0, el.preview.width, el.preview.height);
+    ctx.drawImage(canvas, 0, 0);
+  }).catch(err => { if (exploring3d) el.error.textContent = `Mode 3D : ${err.message}`; });
+}
+function enterExplore3d() {
+  if (!effect || busy || picking || maskEditorOpen) return;
+  void stopPreview();
+  exploring3d = true;
+  orbitYaw = 0; orbitPitch = 0; orbitDolly = 1;
+  el['explore-3d'].textContent = '× Quitter 3D';
+  el['explore-3d'].classList.add('active');
+  el.preview.style.cursor = 'grab';
+  status('Mode 3D libre : glisse pour orbiter (±18°), molette pour zoomer.');
+  renderOrbitFrame();
+}
+function exitExplore3d() {
+  if (!exploring3d) return;
+  exploring3d = false;
+  orbitDragging = false;
+  el['explore-3d'].textContent = '◇ Se déplacer dans l\'image en 3D';
+  el['explore-3d'].classList.remove('active');
+  el.preview.style.cursor = '';
+  if (effect && !busy) {
+    effect.render(0).then(canvas => {
+      const ctx = el.preview.getContext('2d');
+      ctx.clearRect(0, 0, el.preview.width, el.preview.height);
+      ctx.drawImage(canvas, 0, 0);
+    }).catch(() => {});
+  }
+  status('Aperçu prêt.');
+}
+if (el['explore-3d']) el['explore-3d'].addEventListener('click', () => exploring3d ? exitExplore3d() : enterExplore3d());
+el.preview.addEventListener('pointerdown', event => {
+  if (!exploring3d) return;
+  orbitDragging = true; orbitLastX = event.clientX; orbitLastY = event.clientY;
+  el.preview.style.cursor = 'grabbing';
+  el.preview.setPointerCapture(event.pointerId);
+});
+el.preview.addEventListener('pointermove', event => {
+  if (!exploring3d || !orbitDragging) return;
+  const dx = event.clientX - orbitLastX, dy = event.clientY - orbitLastY;
+  orbitLastX = event.clientX; orbitLastY = event.clientY;
+  orbitYaw = Math.max(-0.32, Math.min(0.32, orbitYaw - dx * 0.004));
+  orbitPitch = Math.max(-0.20, Math.min(0.20, orbitPitch - dy * 0.004));
+  renderOrbitFrame();
+});
+for (const evt of ['pointerup', 'pointercancel', 'lostpointercapture']) {
+  el.preview.addEventListener(evt, () => {
+    if (!orbitDragging) return;
+    orbitDragging = false;
+    if (exploring3d) el.preview.style.cursor = 'grab';
+  });
+}
+el.preview.addEventListener('wheel', event => {
+  if (!exploring3d) return;
+  event.preventDefault();
+  orbitDolly = Math.max(0.80, Math.min(1.25, orbitDolly + event.deltaY * 0.0008));
+  renderOrbitFrame();
+}, { passive: false });
+if (el['review-effect']) el['review-effect'].addEventListener('click', () => {
+  if (!effect || busy || picking || maskEditorOpen) return;
+  el.result.pause();
+  el['result-wrap'].hidden = true;
+  el['preview-wrap'].hidden = false;
+  playPreview();
+});
 el.suggest.addEventListener('click', () => runTask(async signal => {
   status('Recherche d’un instant actif et net…', 0);
   const time = await suggestMoment(media, signal, ({ progress }) => status('Recherche d’un instant actif et net…', progress * 100));
@@ -811,6 +1073,7 @@ el.suggest.addEventListener('click', () => runTask(async signal => {
 }));
 
 el.prepare.addEventListener('click', async () => {
+  if (exploring3d) exitExplore3d();
   await runTask(async signal => {
     resetV2State();
     effect?.dispose(); effect = null; clearResult();
@@ -833,6 +1096,11 @@ el.prepare.addEventListener('click', async () => {
     timings['Moteur'] = prediction.backend === 'webgpu' ? 'WebGPU' : 'WASM (CPU)';
     status('Construction des surfaces et préparation du mouvement…', null);
     effect = await createEffect(frame, prediction, signal);
+    if (el['edge-cut'] && Number(el['edge-cut'].value) !== 50) {
+      const pct = Number(el['edge-cut'].value);
+      const ratio = pct <= 0 ? 1 : Math.max(0.02, 0.30 * (1 - pct / 100));
+      await effect.setEdgeCut(ratio);
+    }
     applyEffectSettings(effect);
     effect.mode = 'v1'; mode = 'v1';
     effectTime = time;
@@ -875,7 +1143,7 @@ el.generate.addEventListener('click', () => {
 });
 
 window.addEventListener('pagehide', () => {
-  controller?.abort(); previewToken++; disposeDepth(); effect?.dispose(); media?.dispose();
+  controller?.abort(); previewToken++; disposeDepth(); disposeSam(); effect?.dispose(); media?.dispose();
   if (sourceURL) URL.revokeObjectURL(sourceURL);
   if (resultURL) URL.revokeObjectURL(resultURL);
 });

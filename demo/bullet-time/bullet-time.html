@@ -5,6 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <meta name="description" content="Fige un instant de ta vidéo et ajoute un mouvement de caméra en 3D, entièrement dans ton navigateur." />
   <title>Bullet time — Mathis Boston</title>
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%230c0c0e'/%3E%3Ccircle cx='16' cy='16' r='8' fill='none' stroke='%235ec4f7' stroke-width='2.5'/%3E%3C/svg%3E" />
   <script>try { const t = localStorage.getItem('theme'); if (t) document.documentElement.setAttribute('data-theme', t); } catch {}</script>
   <link rel="stylesheet" href="../../style.css" />
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css" />
@@ -40,6 +41,14 @@
           <small>60 secondes · 100 Mo maximum</small>
           <input id="file" type="file" accept="video/*,.mp4,.webm,.mov,.mkv" />
         </label>
+        <button id="load-sample" type="button" class="bt-sample-card">
+          <img src="sample-backflip.jpg" alt="" class="bt-sample-thumb" width="48" height="85" loading="lazy" />
+          <span class="bt-sample-text">
+            <strong>Backflip</strong>
+            <small>Vidéo d’exemple · 10 s · 4,7 Mo</small>
+          </span>
+          <span class="bt-sample-cta mono">Essayer →</span>
+        </button>
         <div id="source-wrap" hidden>
           <video id="source" controls muted playsinline preload="metadata" aria-label="Vidéo originale"></video>
           <p class="bt-caption"><span id="file-name"></span><span id="metadata"></span></p>
@@ -57,44 +66,69 @@
         </div>
         <div id="result-wrap" hidden>
           <video id="result" controls muted playsinline aria-label="Vidéo finale muette"></video>
-          <p class="bt-caption">Ta vidéo est prête <span id="result-info"></span></p>
+          <p class="bt-caption">Ta vidéo est prête <span id="result-info"></span> <button id="review-effect" type="button">↻ Revoir l’effet</button></p>
         </div>
       </div>
       <aside class="bt-controls">
-        <h2>L’instant décisif</h2>
-        <label for="timestamp">Instant choisi <output id="time-label" for="timestamp">0,00 s</output></label>
-        <input id="timestamp" type="range" min="0" max="0" value="0" step="0.0333333333" disabled />
-        <button id="suggest" type="button" class="bt-secondary" disabled>✦ Suggérer un moment</button>
-        <label for="trajectory">Trajectoire</label>
-        <select id="trajectory" disabled>
-          <option value="lateral" selected>Latéral</option>
-          <option value="arc">Petit arc</option>
-          <option value="dolly">Approche diagonale</option>
-        </select>
-        <label for="intensity">Mouvement <output id="intensity-label" for="intensity">35 %</output></label>
-        <input id="intensity" type="range" min="0" max="100" value="35" disabled />
-        <p class="bt-note">Un mouvement léger garde les contours plus naturels.</p>
-        <p class="bt-pivot-label">Centre du mouvement <output id="pivot-label" data-u="0.5" data-v="0.5">Centre</output></p>
-        <button id="pivot-pick" type="button" class="bt-secondary" disabled>Choisir le sujet</button>
-        <button id="pivot-reset" type="button" class="bt-secondary" disabled>Recentrer sur le milieu</button>
-        <p class="bt-note">Prépare l’effet, puis choisis le point de vue sur l’image d’origine.</p>
-        <button id="prepare" type="button" class="bt-primary" disabled>Voir l’effet</button>
-        <button id="generate" type="button" class="bt-primary" disabled>Générer la vidéo muette</button>
+        <div class="bt-trajectory-group">
+          <label for="timestamp">Instant choisi <output id="time-label" for="timestamp">0,00 s</output></label>
+          <input id="timestamp" type="range" min="0" max="0" value="0" step="0.0333333333" disabled />
+          <button id="suggest" type="button" class="bt-secondary" title="Scanne la vidéo à 8 Hz et choisit un instant actif et net en évitant les coupes." disabled>✦ Suggérer un moment</button>
+        </div>
+        <div class="bt-video-group">
+          <div class="bt-trajectory-group">
+            <label for="trajectory">Trajectoire</label>
+            <select id="trajectory" disabled>
+              <option value="lateral" selected>Latéral</option>
+              <option value="arc">Petit arc</option>
+              <option value="dolly">Approche diagonale</option>
+            </select>
+            <label for="intensity">Intensité <output id="intensity-label" for="intensity">35 %</output></label>
+            <input id="intensity" type="range" min="0" max="100" value="35" disabled />
+            <p class="bt-pivot-label">Cible <output id="pivot-label" data-u="0.5" data-v="0.5">Centre</output></p>
+            <div class="bt-button-row">
+              <button id="pivot-pick" type="button" class="bt-secondary" title="Point autour duquel la caméra pivote (sélectionnable sur l’image)." disabled>Choisir le sujet</button>
+              <button id="pivot-reset" type="button" class="bt-secondary" title="Replace la cible au centre de l’image." disabled>Recentrer</button>
+            </div>
+          </div>
+          <label for="edge-cut" title="Filtre les pixels étirés (flying pixels) sur les sauts de profondeur : plus le % est élevé, plus les bords sont coupés.">Coupure des bords <output id="edge-cut-label" for="edge-cut">50 %</output></label>
+          <input id="edge-cut" type="range" min="0" max="100" value="50" step="5" title="Filtre les pixels étirés (flying pixels) sur les sauts de profondeur : plus le % est élevé, plus les bords sont coupés." disabled />
+          <div class="bt-action-group">
+            <button id="prepare" type="button" class="bt-primary" title="Estime la profondeur (Depth Anything V2) et construit l’aperçu 3D." disabled>Voir l’effet</button>
+            <button id="generate" type="button" class="bt-primary" title="Encode la vidéo finale en local avec 2 s de bullet time insérées (WebCodecs)." disabled>Générer la vidéo</button>
+          </div>
+        </div>
+        <div class="bt-3d-row">
+          <button id="explore-3d" type="button" class="bt-secondary" disabled>◇ Se déplacer dans l'image en 3D</button>
+        </div>
         <section id="v2-tools" class="bt-v2-tools" hidden aria-labelledby="v2-title">
           <h3 id="v2-title">Mouvement amplifié <span class="bt-experimental">expérimental</span></h3>
           <p id="v2-description" class="bt-note">Prépare un masque du sujet pour essayer un déplacement plus ample. Le fond révélé reste une approximation.</p>
-          <button id="v2-enable" type="button" class="bt-secondary" disabled>Préparer le masque du sujet</button>
+          <button id="v2-enable" type="button" class="bt-secondary" title="Sépare le sujet et l’arrière-plan pour tenter un mouvement plus ample (expérimental)." disabled>Préparer le masque du sujet</button>
           <div id="v2-editor" hidden>
-            <p class="bt-note">Vérifie la zone bleue sur l’image d’origine, puis ajoute ou retire des zones au pinceau.</p>
-            <label for="mask-brush">Pinceau</label>
-            <select id="mask-brush" aria-label="Action du pinceau">
-              <option value="add">Ajouter au sujet</option>
-              <option value="remove">Retirer du sujet</option>
+            <p class="bt-note">Vérifie la zone bleue sur l’image d’origine, puis clique ou peins pour ajuster.</p>
+            <div class="bt-tool-bar" role="group" aria-label="Outils de masque">
+              <div class="bt-seg" role="group" aria-label="Mode">
+                <button type="button" class="bt-seg-btn active" data-mode="zone" aria-pressed="true">Zone</button>
+                <button type="button" class="bt-seg-btn" data-mode="brush" aria-pressed="false">Pinceau</button>
+              </div>
+              <div class="bt-seg" role="group" aria-label="Action">
+                <button type="button" class="bt-seg-btn active" data-action="add" aria-pressed="true">+</button>
+                <button type="button" class="bt-seg-btn" data-action="remove" aria-pressed="false">−</button>
+              </div>
+            </div>
+            <select id="mask-brush" hidden aria-hidden="true">
+              <option value="click-add" selected>Clic : ajouter une zone</option>
+              <option value="click-remove">Clic : retirer une zone</option>
+              <option value="add">Pinceau : ajouter</option>
+              <option value="remove">Pinceau : retirer</option>
             </select>
-            <label for="mask-size">Taille du pinceau <output id="mask-size-label" for="mask-size">5 %</output></label>
-            <input id="mask-size" type="range" min="1" max="12" value="5" />
+            <div id="mask-size-wrap" hidden>
+              <label for="mask-size">Taille du pinceau <output id="mask-size-label" for="mask-size">5 %</output></label>
+              <input id="mask-size" type="range" min="1" max="12" value="5" />
+            </div>
             <div class="bt-button-row">
-              <button id="mask-undo" type="button" class="bt-secondary" disabled>Annuler le trait</button>
+              <button id="mask-undo" type="button" class="bt-secondary" disabled>Annuler</button>
               <button id="mask-reset" type="button" class="bt-secondary" disabled>Réinitialiser</button>
             </div>
             <button id="v2-build" type="button" class="bt-primary">Construire les couches</button>
@@ -112,7 +146,7 @@
         </section>
         <button id="cancel" type="button" class="bt-secondary" hidden>Annuler</button>
         <a id="download" class="bt-primary" hidden download>Télécharger la vidéo</a>
-        <label class="bt-change" for="file">Choisir une autre vidéo</label>
+        <label class="bt-change" for="file" hidden>Choisir une autre vidéo</label>
         <div class="bt-feedback">
           <p id="status" role="status" aria-live="polite">Le modèle est téléchargé au premier aperçu. Ta vidéo reste sur ton appareil.</p>
           <progress id="progress" max="100" value="0" hidden aria-label="Progression du traitement"></progress>
